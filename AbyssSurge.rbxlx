@@ -7,11 +7,11 @@
 local BadgesConfig = {}
 
 BadgesConfig.List = {
-	{ Key = "Despertar",        Name = "Despertar",          BadgeId = nil },
-	{ Key = "PrimeraMazmorra",  Name = "Primera Mazmorra",   BadgeId = nil },
-	{ Key = "RangoC",           Name = "Rango C",            BadgeId = nil },
-	{ Key = "RangoB",           Name = "Rango B",            BadgeId = nil },
-	{ Key = "RangoA",           Name = "Rango A",            BadgeId = nil },
+	{ Key = "Despertar",        Name = "Despertar",          BadgeId = 2335400616689399 },
+	{ Key = "PrimeraMazmorra",  Name = "Primera Mazmorra",   BadgeId = 2507264160928522 },
+	{ Key = "RangoC",           Name = "Rango C",            BadgeId = 1457128593102604 },
+	{ Key = "RangoB",           Name = "Rango B",            BadgeId = 493435677402031 },
+	{ Key = "RangoA",           Name = "Rango A",            BadgeId = 4161524061875344 },
 	{ Key = "RangoS",           Name = "Rango S",            BadgeId = nil },
 	{ Key = "Monarca",          Name = "Monarca",            BadgeId = nil },
 	{ Key = "Gremio",           Name = "Gremio",             BadgeId = nil }, -- sin sistema de clanes aún: queda sin otorgarse
