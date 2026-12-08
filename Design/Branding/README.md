@@ -15,3 +15,28 @@ cian `#00DCFF`, dorado `#FFCD46`).
 
 Roblox no permite subir el ícono/miniatura por API sin credenciales; hay que
 subirlos manualmente desde el Creator Dashboard o Studio.
+
+## Badges/emblemas de logros
+
+`Badges/` tiene los 10 emblemas de logros como PNG 512×512 reales, generados
+con `generate_badges.py` (mismo flujo: `python generate_badges.py <carpeta>`).
+Comparten el mismo anillo con marcas de progreso (tick marks) que el emblema
+principal, pero cada uno con su símbolo y color de acento:
+
+| Archivo | Logro | Condición | Color |
+|---|---|---|---|
+| `badge-despertar.png` | Despertar | Entrar al juego por primera vez | `#8F86B8` |
+| `badge-primera-mazmorra.png` | Primera Mazmorra | Completar tu primera mazmorra | `#E0612B` |
+| `badge-rango-c.png` | Rango C | Alcanzar el rango C | `#9D4EDD` |
+| `badge-rango-b.png` | Rango B | Alcanzar el rango B | `#B75CFF` |
+| `badge-rango-a.png` | Rango A | Alcanzar el rango A | `#CF5CFF` |
+| `badge-rango-s.png` | Rango S | Alcanzar el rango S | `#E85AD9` |
+| `badge-monarca.png` | Monarca | Derrotar a Vor, el jefe final | `#FFCD46` |
+| `badge-gremio.png` | Gremio | Unirte a un clan (*futuro*: aún no existe el sistema de clanes) | `#00B8C9` |
+| `badge-explorador-abisal.png` | Explorador Abisal | Limpiar las 5 mazmorras al menos una vez | `#2FB88A` |
+| `badge-el-ultimo-capitulo.png` | El Último Capítulo | Elegir uno de los tres finales | `#F2E2B6` |
+
+Para que funcionen como badges reales de Roblox hay que crearlos primero en
+el Creator Dashboard de la experiencia (eso genera un `BadgeId` por cada uno);
+después se puede conectar `BadgeService:AwardBadge()` en el código del
+servidor para que se entreguen automáticamente al cumplirse cada condición.
