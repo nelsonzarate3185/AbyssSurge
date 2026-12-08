@@ -36,7 +36,13 @@ principal, pero cada uno con su símbolo y color de acento:
 | `badge-explorador-abisal.png` | Explorador Abisal | Limpiar las 5 mazmorras al menos una vez | `#2FB88A` |
 | `badge-el-ultimo-capitulo.png` | El Último Capítulo | Elegir uno de los tres finales | `#F2E2B6` |
 
-Para que funcionen como badges reales de Roblox hay que crearlos primero en
-el Creator Dashboard de la experiencia (eso genera un `BadgeId` por cada uno);
-después se puede conectar `BadgeService:AwardBadge()` en el código del
-servidor para que se entreguen automáticamente al cumplirse cada condición.
+El otorgamiento ya está conectado en el código (`src/server/Badges.lua` +
+`src/shared/BadgesConfig.lua`), disparado desde `Main.server.lua` (Despertar,
+El Último Capítulo) y `DungeonService.lua` (Primera Mazmorra, Rango C/B/A/S,
+Monarca, Explorador Abisal). Falta un solo paso manual por cada badge: crearlo
+en el Creator Dashboard de la experiencia (Create → Badges → subís el PNG
+correspondiente) y copiar el `BadgeId` que te da a la entrada correspondiente
+en `BadgesConfig.List`. Mientras `BadgeId` sea `nil` para una entrada, el
+otorgamiento de ese badge simplemente no hace nada (no falla). `Gremio` queda
+con el símbolo listo pero sin forma de otorgarse hasta que exista el sistema
+de clanes.

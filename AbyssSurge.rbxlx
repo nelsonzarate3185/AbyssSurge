@@ -1,4 +1,26 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX00000005"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000004"><Properties><string name="Name">AbyssShared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Configuración compartida (servidor + cliente)
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX00000006"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000005"><Properties><string name="Name">AbyssShared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">BadgesConfig</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: BadgesConfig
+-- Mapeo de los emblemas de logros a sus BadgeId reales del Creator Dashboard.
+-- Completá BadgeId a medida que crees cada badge (Create → Badges en tu
+-- experiencia). Mientras BadgeId sea nil, Badges.Award() no hace nada (no
+-- falla, solo espera a que exista).
+
+local BadgesConfig = {}
+
+BadgesConfig.List = {
+	{ Key = "Despertar",        Name = "Despertar",          BadgeId = nil },
+	{ Key = "PrimeraMazmorra",  Name = "Primera Mazmorra",   BadgeId = nil },
+	{ Key = "RangoC",           Name = "Rango C",            BadgeId = nil },
+	{ Key = "RangoB",           Name = "Rango B",            BadgeId = nil },
+	{ Key = "RangoA",           Name = "Rango A",            BadgeId = nil },
+	{ Key = "RangoS",           Name = "Rango S",            BadgeId = nil },
+	{ Key = "Monarca",          Name = "Monarca",            BadgeId = nil },
+	{ Key = "Gremio",           Name = "Gremio",             BadgeId = nil }, -- sin sistema de clanes aún: queda sin otorgarse
+	{ Key = "ExploradorAbisal", Name = "Explorador Abisal",  BadgeId = nil },
+	{ Key = "UltimoCapitulo",   Name = "El Último Capítulo", BadgeId = nil },
+}
+
+return BadgesConfig
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Configuración compartida (servidor + cliente)
 -- Todo el balance del juego vive acá. Cambiá números sin tocar la lógica.
 
 local Config = {}
@@ -248,7 +270,7 @@ Config.Endings = {
 }
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">MonetizationConfig</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: MonetizationConfig
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">MonetizationConfig</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: MonetizationConfig
 -- IDs reales de Abyss Surge (experiencia 10782392153).
 -- Los usa el servidor (para entregar) y el cliente (para dibujar la tienda).
 
@@ -291,7 +313,7 @@ Config.Products = {
 }
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Story</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Narrativa (Aetheron). Diálogos según rango del jugador.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">Story</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Narrativa (Aetheron). Diálogos según rango del jugador.
 
 local Story = {}
 
@@ -345,7 +367,54 @@ Story.VorIntro = {
 Story.VorDefeat = "Imposible... el Abismo... te eligió a vos..."
 
 return Story
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000D"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">CombatService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: CombatService
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000F"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Badges</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Badges
+-- Otorga los emblemas de logros vía BadgeService, con dedupe en el perfil
+-- para no repetir la llamada en cada sesión.
+
+local BadgeService = game:GetService("BadgeService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BadgesConfig = require(ReplicatedStorage:WaitForChild("AbyssShared"):WaitForChild("BadgesConfig"))
+
+local Badges = {}
+Badges.Data = nil -- DataService, lo asigna Main
+
+local byKey = {}
+for _, entry in ipairs(BadgesConfig.List) do
+	byKey[entry.Key] = entry
+end
+
+-- Otorga el badge `key` al jugador si todavía no lo tiene y ya existe su
+-- BadgeId (creado en el Creator Dashboard). Seguro de llamar repetidas veces.
+function Badges.Award(player, key)
+	local entry = byKey[key]
+	if not entry or not entry.BadgeId then return end
+
+	local d = Badges.Data and Badges.Data.Get(player)
+	if not d then return end
+	d.Badges = d.Badges or {}
+	if d.Badges[key] then return end
+
+	local ok, hasBadge = pcall(function()
+		return BadgeService:UserHasBadgeAsync(player.UserId, entry.BadgeId)
+	end)
+	if ok and hasBadge then
+		d.Badges[key] = true
+		return
+	end
+
+	local success, err = pcall(function()
+		BadgeService:AwardBadge(player.UserId, entry.BadgeId)
+	end)
+	if success then
+		d.Badges[key] = true
+	else
+		warn("[AbyssSurge] No se pudo otorgar el badge '" .. key .. "': " .. tostring(err))
+	end
+end
+
+return Badges
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">CombatService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: CombatService
 -- Valida y ejecuta ataques/poderes en el servidor (anti-trampas básico).
 
 local Players = game:GetService("Players")
@@ -732,7 +801,7 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 
 return CombatService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DataService
 -- Carga/guarda el perfil del jugador en DataStore y calcula stats.
 
 local Players = game:GetService("Players")
@@ -781,6 +850,7 @@ local function defaultProfile()
 		PowerRerolls = 0,
 		XpBoostUntil = 0, -- os.time() hasta el que dura el boost de XP
 		Purchases = {},
+		Badges = {}, -- claves de BadgesConfig ya otorgadas (evita reintentos)
 	}
 end
 
@@ -802,12 +872,14 @@ end
 
 function DataService.Load(player)
 	local data = nil
+	local isNew = true
 	if store then
 		local ok, result = pcall(function()
 			return store:GetAsync("p_" .. player.UserId)
 		end)
 		if ok and type(result) == "table" then
 			data = result
+			isNew = false
 		elseif not ok then
 			warn("[AbyssSurge] Error cargando datos: " .. tostring(result))
 		end
@@ -815,7 +887,7 @@ function DataService.Load(player)
 	data = reconcile(data or defaultProfile())
 	DataService.Profiles[player] = data
 	DataService.RegenEnergy(player)
-	return data
+	return data, isNew
 end
 
 function DataService.Save(player)
@@ -942,7 +1014,7 @@ function DataService.Init()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">DungeonService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DungeonService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">DungeonService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DungeonService
 -- Mazmorras: 3 pisos + 1 jefe. IA de enemigos, recompensas, muerte y revivir.
 
 local Players = game:GetService("Players")
@@ -961,10 +1033,13 @@ DungeonService.Net = nil
 DungeonService.Data = nil
 DungeonService.Combat = nil
 DungeonService.Monetization = nil
+DungeonService.Badges = nil
 
 local runs = {}     -- player -> run
 local enemyAI = {}  -- model -> ai data
 local slotCounter = 0
+
+local RANK_BADGE_KEYS = { C = "RangoC", B = "RangoB", A = "RangoA", S = "RangoS" }
 
 local function getDiff(diffId)
 	for _, d in ipairs(Config.Difficulties) do
@@ -1170,6 +1245,7 @@ function DungeonService.EndRun(player, success)
 	local result = { Success = success, Dungeon = dungeon.Name }
 	if success and d then
 		local firstClear = not d.Cleared[run.DungeonId]
+		local anyClearedBefore = next(d.Cleared) ~= nil
 		local mult = run.Diff.Reward * (firstClear and 1.5 or 1)
 		local exp = dungeon.Exp * mult + run.Exp
 		local gold = dungeon.Gold * mult + run.Gold
@@ -1194,6 +1270,29 @@ function DungeonService.EndRun(player, success)
 		end
 		if Config.Enemies[dungeon.Boss].Final and not d.Ending then
 			result.ChooseEnding = true
+		end
+
+		local Badges = DungeonService.Badges
+		if Badges then
+			if not anyClearedBefore then
+				Badges.Award(player, "PrimeraMazmorra")
+			end
+			if rankUp then
+				local badgeKey = RANK_BADGE_KEYS[result.RankName]
+				if badgeKey then
+					Badges.Award(player, badgeKey)
+				end
+			end
+			if Config.Enemies[dungeon.Boss].Final then
+				Badges.Award(player, "Monarca")
+			end
+			local clearedCount = 0
+			for _ in pairs(d.Cleared) do
+				clearedCount += 1
+			end
+			if clearedCount >= #Config.DungeonOrder then
+				Badges.Award(player, "ExploradorAbisal")
+			end
 		end
 	end
 	DungeonService.Net:FireClient(player, "DungeonEnd", result)
@@ -1357,7 +1456,7 @@ function DungeonService.Init()
 end
 
 return DungeonService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">EnemyFactory</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: EnemyFactory
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">EnemyFactory</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: EnemyFactory
 -- Crea enemigos y jefes hechos de partes (sin assets externos).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1498,7 +1597,7 @@ function EnemyFactory.Create(typeId, diffMult, position, parent)
 end
 
 return EnemyFactory
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX0000000A"><Properties><string name="Name">Main</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Main (servidor)
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX0000000C"><Properties><string name="Name">Main</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Main (servidor)
 -- Punto de entrada: arma el mundo, conecta jugadores y procesa la red.
 
 local Players = game:GetService("Players")
@@ -1514,6 +1613,7 @@ local WorldBuilder = require(Server:WaitForChild("WorldBuilder"))
 local CombatService = require(Server:WaitForChild("CombatService"))
 local DungeonService = require(Server:WaitForChild("DungeonService"))
 local Monetization = require(Server:WaitForChild("Monetization"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 -- Red: un solo RemoteEvent con acciones
 local Net = Shared:FindFirstChild("Net")
@@ -1531,9 +1631,11 @@ DungeonService.Net = Net
 DungeonService.Data = DataService
 DungeonService.Combat = CombatService
 DungeonService.Monetization = Monetization
+DungeonService.Badges = Badges
 Monetization.Net = Net
 Monetization.Data = DataService
 Monetization.Init()
+Badges.Data = DataService
 
 Players.RespawnTime = 6
 -- Shift se usa para esquivar: desactivamos el Shift Lock
@@ -1607,7 +1709,10 @@ local function onPlayerAdded(player)
 	ls.Parent = player
 
 	player:SetAttribute("InDungeon", false)
-	local d = DataService.Load(player)
+	local d, isNew = DataService.Load(player)
+	if isNew then
+		Badges.Award(player, "Despertar")
+	end
 	task.spawn(Monetization.VerifyPasses, player)
 
 	player.CharacterAdded:Connect(function(char)
@@ -1757,6 +1862,7 @@ handlers.ChooseEnding = function(player, endingId)
 		if e.Id == endingId then
 			d.Ending = endingId
 			Net:FireClient(player, "Notify", "Título obtenido: " .. e.Title, "good")
+			Badges.Award(player, "UltimoCapitulo")
 			DataService.Push(player)
 			return
 		end
@@ -1788,7 +1894,7 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 
 print("[AbyssSurge] Servidor listo — v" .. Config.Version)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Monetization</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Monetization
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Monetization</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Monetization
 -- Game Passes y Developer Products. La entrega escribe directo en el mismo
 -- perfil que maneja DataService (Crystals, ReviveTokens, etc.) — una sola
 -- fuente de verdad, un solo DataStore, sin economía paralela.
@@ -1983,7 +2089,7 @@ function Monetization.Init()
 end
 
 return Monetization
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">WorldBuilder</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: WorldBuilder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">WorldBuilder</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: WorldBuilder
 -- Construye la Aldea (hub) y las arenas de mazmorra 100% por código.
 
 local Lighting = game:GetService("Lighting")
@@ -2404,7 +2510,7 @@ function WorldBuilder.BuildArena(slot, dungeonId)
 end
 
 return WorldBuilder
-]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX00000014"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool></Properties><Item class="StarterPlayerScripts" referent="RBX00000011"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000E"><Properties><string name="Name">ClientMain</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Cliente
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX00000016"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool></Properties><Item class="StarterPlayerScripts" referent="RBX00000013"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000010"><Properties><string name="Name">ClientMain</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Cliente
 -- HUD, menús, controles (PC + móvil), cámara isométrica y efectos.
 
 local Players = game:GetService("Players")
@@ -3380,7 +3486,7 @@ Net.OnClientEvent:Connect(function(action, ...)
 end)
 
 Net:FireServer("RequestState")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Effects — efectos visuales locales (no afectan la lógica)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Effects — efectos visuales locales (no afectan la lógica)
 
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -3538,7 +3644,7 @@ function Effects.Play(kind, data)
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">UIKit</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: UIKit — helpers para construir la interfaz por código
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">UIKit</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: UIKit — helpers para construir la interfaz por código
 
 local TweenService = game:GetService("TweenService")
 
@@ -3688,7 +3794,7 @@ function UIKit.clear(frame)
 end
 
 return UIKit
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000013"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000012"><Properties><string name="Name">Health</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Regeneración (reemplaza el script "Health" por defecto de Roblox)
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000015"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000014"><Properties><string name="Name">Health</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Regeneración (reemplaza el script "Health" por defecto de Roblox)
 -- Solo regenera vida en la Aldea, no dentro de las mazmorras.
 local Players = game:GetService("Players")
 local char = script.Parent

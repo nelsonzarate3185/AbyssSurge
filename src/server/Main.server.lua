@@ -14,6 +14,7 @@ local WorldBuilder = require(Server:WaitForChild("WorldBuilder"))
 local CombatService = require(Server:WaitForChild("CombatService"))
 local DungeonService = require(Server:WaitForChild("DungeonService"))
 local Monetization = require(Server:WaitForChild("Monetization"))
+local Badges = require(Server:WaitForChild("Badges"))
 
 -- Red: un solo RemoteEvent con acciones
 local Net = Shared:FindFirstChild("Net")
@@ -31,9 +32,11 @@ DungeonService.Net = Net
 DungeonService.Data = DataService
 DungeonService.Combat = CombatService
 DungeonService.Monetization = Monetization
+DungeonService.Badges = Badges
 Monetization.Net = Net
 Monetization.Data = DataService
 Monetization.Init()
+Badges.Data = DataService
 
 Players.RespawnTime = 6
 -- Shift se usa para esquivar: desactivamos el Shift Lock
@@ -107,7 +110,10 @@ local function onPlayerAdded(player)
 	ls.Parent = player
 
 	player:SetAttribute("InDungeon", false)
-	local d = DataService.Load(player)
+	local d, isNew = DataService.Load(player)
+	if isNew then
+		Badges.Award(player, "Despertar")
+	end
 	task.spawn(Monetization.VerifyPasses, player)
 
 	player.CharacterAdded:Connect(function(char)
@@ -257,6 +263,7 @@ handlers.ChooseEnding = function(player, endingId)
 		if e.Id == endingId then
 			d.Ending = endingId
 			Net:FireClient(player, "Notify", "Título obtenido: " .. e.Title, "good")
+			Badges.Award(player, "UltimoCapitulo")
 			DataService.Push(player)
 			return
 		end

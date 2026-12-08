@@ -47,6 +47,7 @@ local function defaultProfile()
 		PowerRerolls = 0,
 		XpBoostUntil = 0, -- os.time() hasta el que dura el boost de XP
 		Purchases = {},
+		Badges = {}, -- claves de BadgesConfig ya otorgadas (evita reintentos)
 	}
 end
 
@@ -68,12 +69,14 @@ end
 
 function DataService.Load(player)
 	local data = nil
+	local isNew = true
 	if store then
 		local ok, result = pcall(function()
 			return store:GetAsync("p_" .. player.UserId)
 		end)
 		if ok and type(result) == "table" then
 			data = result
+			isNew = false
 		elseif not ok then
 			warn("[AbyssSurge] Error cargando datos: " .. tostring(result))
 		end
@@ -81,7 +84,7 @@ function DataService.Load(player)
 	data = reconcile(data or defaultProfile())
 	DataService.Profiles[player] = data
 	DataService.RegenEnergy(player)
-	return data
+	return data, isNew
 end
 
 function DataService.Save(player)

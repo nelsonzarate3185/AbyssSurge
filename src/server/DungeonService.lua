@@ -17,10 +17,13 @@ DungeonService.Net = nil
 DungeonService.Data = nil
 DungeonService.Combat = nil
 DungeonService.Monetization = nil
+DungeonService.Badges = nil
 
 local runs = {}     -- player -> run
 local enemyAI = {}  -- model -> ai data
 local slotCounter = 0
+
+local RANK_BADGE_KEYS = { C = "RangoC", B = "RangoB", A = "RangoA", S = "RangoS" }
 
 local function getDiff(diffId)
 	for _, d in ipairs(Config.Difficulties) do
@@ -226,6 +229,7 @@ function DungeonService.EndRun(player, success)
 	local result = { Success = success, Dungeon = dungeon.Name }
 	if success and d then
 		local firstClear = not d.Cleared[run.DungeonId]
+		local anyClearedBefore = next(d.Cleared) ~= nil
 		local mult = run.Diff.Reward * (firstClear and 1.5 or 1)
 		local exp = dungeon.Exp * mult + run.Exp
 		local gold = dungeon.Gold * mult + run.Gold
@@ -250,6 +254,29 @@ function DungeonService.EndRun(player, success)
 		end
 		if Config.Enemies[dungeon.Boss].Final and not d.Ending then
 			result.ChooseEnding = true
+		end
+
+		local Badges = DungeonService.Badges
+		if Badges then
+			if not anyClearedBefore then
+				Badges.Award(player, "PrimeraMazmorra")
+			end
+			if rankUp then
+				local badgeKey = RANK_BADGE_KEYS[result.RankName]
+				if badgeKey then
+					Badges.Award(player, badgeKey)
+				end
+			end
+			if Config.Enemies[dungeon.Boss].Final then
+				Badges.Award(player, "Monarca")
+			end
+			local clearedCount = 0
+			for _ in pairs(d.Cleared) do
+				clearedCount += 1
+			end
+			if clearedCount >= #Config.DungeonOrder then
+				Badges.Award(player, "ExploradorAbisal")
+			end
 		end
 	end
 	DungeonService.Net:FireClient(player, "DungeonEnd", result)
