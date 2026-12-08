@@ -8,9 +8,9 @@
 > provisorio que hay que balancear · **[propuesta]** llena un hueco que el PDF
 > dejaba abierto.
 >
-> Cuando este documento y [Supabase/migrations/](Supabase/migrations/) se
-> contradigan, **manda el schema**. Cada sección apunta a la tabla que la
-> implementa.
+> Cuando este documento y [`src/shared/Config.lua`](src/shared/Config.lua) se
+> contradigan, **manda el código**. Ahí vive el balance de clases, poderes,
+> enemigos, mazmorras, rangos y tienda.
 
 ## Loop principal
 
@@ -53,7 +53,7 @@ Un solo dedo, sin joystick virtual. La decisión por segundo es *qué poder* y
 
 ### Stats en combate
 
-Los cuatro stats de [`class_archetypes`](Supabase/migrations/007_reference_data.sql),
+Los cuatro stats de `Config.Classes` (en [`src/shared/Config.lua`](src/shared/Config.lua)),
 escalados por el multiplicador del rango:
 
 | Stat | Qué hace |
@@ -195,9 +195,9 @@ crece y se vuelve más oscura [PDF]**.
 
 Toda la tabla es **[TUNE]**: el PDF dice que las stats suben, no cuánto.
 
-**El aura es dato, no lógica.** Unity lee `aura_scale` y `aura_darkness` y los
-aplica; no calcula nada. Objetivo de legibilidad: **leer el rango de otro
-jugador de un vistazo, sin UI**.
+**El aura es dato, no lógica.** El cliente lee `aura_scale` y `aura_darkness`
+de `Config.lua` y los aplica; no calcula nada. Objetivo de legibilidad:
+**leer el rango de otro jugador de un vistazo, sin UI**.
 
 ### Dónde cae cada rango en la campaña **[propuesta]**
 
@@ -360,24 +360,30 @@ La energía se cobra **al entrar**. Si se cobrara al salir, un cliente
 modificado jugaría gratis; si no se cobrara nada al entrar, el jugador podría
 gastar un minuto y comerse un rechazo por falta de energía.
 
-Contrato completo: [Docs/API/](Docs/API/README.md).
+Implementación completa: [`src/server/DungeonService.lua`](src/server/DungeonService.lua).
 
 ---
 
 ## Pendientes, por prioridad
 
-**Bloqueante para prototipar**
-- [ ] Fórmula de daño y ventana de esquiva — sin eso los stats no significan nada
-- [ ] Cliente Unity: sigue siendo el del scaffold equivocado
+**Resuelto para prototipar, pero sin balancear**
+- [x] Fórmula de daño y ventana de esquiva — propuesta `[TUNE]` en
+      [`src/server/CombatService.lua`](src/server/CombatService.lua) y
+      [`src/shared/Config.lua`](src/shared/Config.lua). Los enemigos no tienen
+      catálogo propio (pendiente abajo): se escalan a partir de los stats del
+      propio cazador. Rebalancear es tocar `Config.lua`, no la lógica.
+- [x] Cliente Roblox: el mundo (aldea, portales, arenas, enemigos, UI) se
+      genera por código al darle Play — no hace falta importar modelos ni
+      assets. Ver [`README.md`](README.md) para la estructura de `src/`.
 
 **Diseño sin resolver**
 - [ ] Cadenas de poderes de Phantom Guard, Abyss Mage y Beast Hunter
-- [ ] Enemigos: el PDF no menciona ninguno
+- [ ] Enemigos: el PDF no menciona ninguno — hoy son un placeholder derivado
+      de los stats del cazador, no un catálogo propio
 - [ ] Curvas de EXP y multiplicadores de dificultad (hoy todo `[TUNE]`)
 - [ ] Mazmorra del Interludio de Lyra
 
 **Backend**
-- [ ] Aplicar las migrations y arreglar lo que falle
 - [ ] Scheduler de Clan Wars + criterio de emparejamiento
 - [ ] Job que cierre compras `pending` viejas y sesiones vencidas
 

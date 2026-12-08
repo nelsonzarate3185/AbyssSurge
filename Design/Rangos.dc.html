@@ -62,7 +62,7 @@
   <div style="display: flex; gap: 48px; border-top: 1px solid #1D1730; padding-top: 24px;">
     <div style="display: flex; flex-direction: column; gap: 6px; max-width: 620px;">
       <div class="mono" style="font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #6F6490;">Cómo lo resuelve el cliente</div>
-      <div style="font-size: 14px; line-height: 1.6; color: #9E93BF; text-wrap: pretty;">El aura sale de dos columnas de <span class="mono" style="color: #C4BADF;">rank_tiers</span>: <span class="mono" style="color: #C4BADF;">aura_scale</span> (1.00 → 2.80) y <span class="mono" style="color: #C4BADF;">aura_darkness</span> (0.00 → 1.00). Unity no tiene lógica propia de aura: lee esos dos números y los aplica.</div>
+      <div style="font-size: 14px; line-height: 1.6; color: #9E93BF; text-wrap: pretty;">El aura sale de dos campos de <span class="mono" style="color: #C4BADF;">Config.RankTiers</span>: <span class="mono" style="color: #C4BADF;">aura_scale</span> (1.00 → 2.80) y <span class="mono" style="color: #C4BADF;">aura_darkness</span> (0.00 → 1.00). El cliente no tiene lógica propia de aura: lee esos dos números y los aplica.</div>
     </div>
     <div style="display: flex; flex-direction: column; gap: 6px; max-width: 620px;">
       <div class="mono" style="font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #6F6490;">Dónde cae cada rango</div>
@@ -78,7 +78,7 @@ class Component extends DCLogic {
   renderVals() {
     var k = this.props.auraScale ?? 1;
 
-    // Fuente: Supabase/migrations/007_reference_data.sql, tabla rank_tiers.
+    // Fuente: src/shared/Config.lua, tabla RankTiers.
     var tiers = [
       { label: 'E',   exp: 0,      mult: 1.00, scale: 1.00, dark: 0.00, color: '#6E6A80' },
       { label: 'D',   exp: 1000,   mult: 1.25, scale: 1.15, dark: 0.10, color: '#7F5AF0' },

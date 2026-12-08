@@ -33,7 +33,9 @@ finales livianos.
 | Iconos de UI | SVG → PNG @1x/@2x/@3x | 48 dp base | Sin texto embebido |
 | Atlas | Uno por tramo de profundidad | máx. 2048² | Nunca un atlas global |
 
-Los sprites entran a Unity en [Unity/Assets/Resources/Sprites/](../Unity/Assets/Resources/Sprites/).
+El cliente de Roblox genera el mundo y los personajes por código (ver
+[`src/`](../src/)): hoy no importa sprites ni modelos. Estas specs quedan
+listas para el día que se agreguen modelos/animaciones propios.
 
 ## Estructura
 
@@ -49,4 +51,4 @@ Design/
 - [ ] Definir tipografía (necesita legibilidad a 6" y soporte de acentos)
 - [ ] Turnarounds del Surfista con los 4 estados de visor
 - [ ] Guía de animación: frames por acción, timing
-- [ ] Dónde viven los archivos fuente (¿Drive, Git LFS, Supabase Storage?)
+- [ ] Dónde viven los archivos fuente (¿Drive, Git LFS?)

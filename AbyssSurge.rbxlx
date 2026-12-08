@@ -1,0 +1,3378 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX00000004"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000003"><Properties><string name="Name">AbyssShared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Configuración compartida (servidor + cliente)
+-- Todo el balance del juego vive acá. Cambiá números sin tocar la lógica.
+
+local Config = {}
+
+Config.Version = "0.1.0"
+
+---------------------------------------------------------------------
+-- RANGOS (E -> SSS)
+---------------------------------------------------------------------
+Config.Ranks = {
+	{ Name = "E",   Exp = 0,     Color = Color3.fromRGB(150, 150, 150) },
+	{ Name = "D",   Exp = 100,   Color = Color3.fromRGB(110, 200, 110) },
+	{ Name = "C",   Exp = 300,   Color = Color3.fromRGB(80, 160, 255) },
+	{ Name = "B",   Exp = 700,   Color = Color3.fromRGB(170, 90, 255) },
+	{ Name = "A",   Exp = 1500,  Color = Color3.fromRGB(255, 170, 40) },
+	{ Name = "S",   Exp = 3000,  Color = Color3.fromRGB(255, 70, 70) },
+	{ Name = "SS",  Exp = 6000,  Color = Color3.fromRGB(255, 40, 160) },
+	{ Name = "SSS", Exp = 12000, Color = Color3.fromRGB(20, 0, 40) },
+}
+
+-- Cada rango sube HP/ATK/DEF un 15%
+Config.RankStatBonus = 0.15
+
+function Config.GetRankIndex(exp)
+	local idx = 1
+	for i, r in ipairs(Config.Ranks) do
+		if exp >= r.Exp then
+			idx = i
+		end
+	end
+	return idx
+end
+
+---------------------------------------------------------------------
+-- CLASES (stats base del documento de diseño)
+---------------------------------------------------------------------
+Config.ClassOrder = { "DarkSlayer", "PhantomGuard", "AbyssMage", "BeastHunter" }
+
+Config.Classes = {
+	DarkSlayer = {
+		Name = "Dark Slayer",
+		HP = 100, ATK = 12, DEF = 4, VEL = 9,
+		Color = Color3.fromRGB(150, 40, 220),
+		Desc = "Daño extremo y velocidad rápida. Muy frágil.",
+		Abilities = { Q = "GolpeSombra", E = "PasoFantasma", R = "FilosNegros", F = "Ejecucion" },
+	},
+	PhantomGuard = {
+		Name = "Phantom Guard",
+		HP = 140, ATK = 8, DEF = 8, VEL = 5,
+		Color = Color3.fromRGB(70, 130, 255),
+		Desc = "Durabilidad extrema. Daño lento.",
+		Abilities = { Q = "GolpeEscudo", E = "MuroEspectral", R = "OndaChoque", F = "BastionEterno" },
+	},
+	AbyssMage = {
+		Name = "Abyss Mage",
+		HP = 90, ATK = 9, DEF = 5, VEL = 10,
+		Color = Color3.fromRGB(0, 220, 200),
+		Desc = "Área devastadora. Muy frágil.",
+		Abilities = { Q = "OrbeAbisal", E = "NovaOscura", R = "Parpadeo", F = "LluviaAbismo" },
+	},
+	BeastHunter = {
+		Name = "Beast Hunter",
+		HP = 110, ATK = 11, DEF = 6, VEL = 8,
+		Color = Color3.fromRGB(240, 140, 40),
+		Desc = "Equilibrado y escalable. Versátil.",
+		Abilities = { Q = "Zarpazo", E = "FlechaBestial", R = "LlamadoManada", F = "FuriaSalvaje" },
+	},
+}
+
+---------------------------------------------------------------------
+-- HABILIDADES
+-- Kind: melee (cono frontal) | aoe (círculo) | projectile (línea)
+--       dash (avance + daño) | shield | heal | buff | summon
+-- Tiers: nombres por nivel de evolución (1..4). Mult escala por tier.
+---------------------------------------------------------------------
+Config.MaxTier = 4
+Config.TierMult = { 1.0, 1.35, 1.75, 2.2 }
+Config.TierRankReq = { 1, 2, 4, 6 } -- índice de rango mínimo: E, D, B, S
+Config.UpgradeCost = {
+	[2] = { Gold = 150, Essence = 15 },
+	[3] = { Gold = 600, Essence = 60 },
+	[4] = { Gold = 2000, Essence = 200 },
+}
+
+Config.Abilities = {
+	-- DARK SLAYER
+	GolpeSombra = {
+		Kind = "melee", Mult = 1.0, Range = 9, Cooldown = 2, Color = Color3.fromRGB(150, 40, 220),
+		Tiers = { "Golpe Sombra", "Cortadura Abismo", "Tornado Oscuro", "Invocación Espectros" },
+		-- Evolución especial: tier 3 se vuelve AoE, tier 4 además invoca espectros
+		TierKind = { [3] = "aoe", [4] = "aoe" }, SummonAtTier = 4,
+	},
+	PasoFantasma = { Kind = "dash", Mult = 0.8, Range = 22, Cooldown = 5, Color = Color3.fromRGB(120, 0, 200),
+		Tiers = { "Paso Fantasma", "Paso Fantasma II", "Paso del Vacío", "Paso del Monarca" } },
+	FilosNegros = { Kind = "projectile", Mult = 1.5, Range = 40, Cooldown = 6, Color = Color3.fromRGB(60, 0, 90),
+		Tiers = { "Filos Negros", "Filos Negros II", "Tormenta de Filos", "Mil Filos" } },
+	Ejecucion = { Kind = "melee", Mult = 4.0, Range = 11, Cooldown = 15, Color = Color3.fromRGB(255, 0, 80),
+		Tiers = { "Ejecución", "Ejecución II", "Sentencia Abisal", "Juicio del Monarca" } },
+
+	-- PHANTOM GUARD
+	GolpeEscudo = { Kind = "melee", Mult = 1.1, Range = 8, Cooldown = 2, Color = Color3.fromRGB(70, 130, 255),
+		Tiers = { "Golpe de Escudo", "Golpe de Escudo II", "Impacto Titánico", "Martillo Celestial" } },
+	MuroEspectral = { Kind = "shield", Mult = 0, Duration = 4, Reduction = 0.6, Cooldown = 12, Color = Color3.fromRGB(150, 200, 255),
+		Tiers = { "Muro Espectral", "Muro Espectral II", "Fortaleza Espectral", "Égida Eterna" } },
+	OndaChoque = { Kind = "aoe", Mult = 1.3, Range = 14, Cooldown = 7, Color = Color3.fromRGB(100, 170, 255),
+		Tiers = { "Onda de Choque", "Onda de Choque II", "Terremoto", "Colapso Estelar" } },
+	BastionEterno = { Kind = "heal", Mult = 0, HealPct = 0.35, Duration = 4, Reduction = 0.4, Cooldown = 20, Color = Color3.fromRGB(120, 255, 180),
+		Tiers = { "Bastión Eterno", "Bastión Eterno II", "Santuario", "Inmortal" } },
+
+	-- ABYSS MAGE
+	OrbeAbisal = { Kind = "projectile", Mult = 1.4, Range = 45, Cooldown = 2, Color = Color3.fromRGB(0, 220, 200),
+		Tiers = { "Orbe Abisal", "Orbe Abisal II", "Orbe Gemelo", "Singularidad" } },
+	NovaOscura = { Kind = "aoe", Mult = 1.6, Range = 16, Cooldown = 6, Color = Color3.fromRGB(80, 0, 160),
+		Tiers = { "Nova Oscura", "Nova Oscura II", "Supernova Abisal", "Big Bang Negro" } },
+	Parpadeo = { Kind = "dash", Mult = 0.5, Range = 28, Cooldown = 5, Color = Color3.fromRGB(0, 255, 255),
+		Tiers = { "Parpadeo", "Parpadeo II", "Salto Dimensional", "Desplazamiento Abisal" } },
+	LluviaAbismo = { Kind = "aoe", Mult = 3.0, Range = 26, Cooldown = 16, Color = Color3.fromRGB(150, 0, 255),
+		Tiers = { "Lluvia del Abismo", "Lluvia del Abismo II", "Diluvio Abisal", "Fin del Mundo" } },
+
+	-- BEAST HUNTER
+	Zarpazo = { Kind = "melee", Mult = 1.3, Range = 9, Cooldown = 2, Color = Color3.fromRGB(240, 140, 40),
+		Tiers = { "Zarpazo", "Zarpazo II", "Garra Salvaje", "Garra del Rey Bestia" } },
+	FlechaBestial = { Kind = "projectile", Mult = 1.5, Range = 50, Cooldown = 4, Color = Color3.fromRGB(255, 200, 80),
+		Tiers = { "Flecha Bestial", "Flecha Bestial II", "Flecha Perforante", "Flecha del Cazador Eterno" } },
+	LlamadoManada = { Kind = "summon", Mult = 0.6, Duration = 10, Count = 2, Cooldown = 18, Color = Color3.fromRGB(200, 120, 40),
+		Tiers = { "Llamado de la Manada", "Llamado de la Manada II", "Manada Alfa", "Ejército Bestial" } },
+	FuriaSalvaje = { Kind = "buff", Mult = 0, Duration = 8, AtkBonus = 0.5, Cooldown = 20, Color = Color3.fromRGB(255, 60, 0),
+		Tiers = { "Furia Salvaje", "Furia Salvaje II", "Frenesí", "Sangre de Bestia" } },
+}
+
+-- Ataque básico (click / botón)
+Config.BasicAttack = { Mult = 1.0, Range = 8 }
+function Config.BasicCooldown(vel)
+	return math.max(0.35, 1.2 - vel * 0.06)
+end
+
+Config.CritChance = 0.12
+Config.CritMult = 2.0
+Config.DodgeCooldown = 1.5
+Config.DodgeIFrames = 0.45
+
+function Config.GetAbilityName(abilityId, tier)
+	local a = Config.Abilities[abilityId]
+	if not a then return abilityId end
+	return a.Tiers[tier] or a.Tiers[1]
+end
+
+function Config.GetAbilityKind(abilityId, tier)
+	local a = Config.Abilities[abilityId]
+	if a.TierKind and a.TierKind[tier] then
+		return a.TierKind[tier]
+	end
+	return a.Kind
+end
+
+---------------------------------------------------------------------
+-- ENEMIGOS
+---------------------------------------------------------------------
+Config.Enemies = {
+	Goblin = { Name = "Goblin Sombrío", HP = 40, ATK = 7, DEF = 1, Speed = 14, Range = 5, AtkCd = 1.4, Size = 0.8,
+		Color = Color3.fromRGB(70, 110, 50), Eye = Color3.fromRGB(255, 60, 60), Exp = 6, Gold = 4 },
+	Lobo = { Name = "Lobo Abisal", HP = 55, ATK = 10, DEF = 2, Speed = 20, Range = 5, AtkCd = 1.1, Size = 0.9,
+		Color = Color3.fromRGB(40, 40, 60), Eye = Color3.fromRGB(0, 255, 255), Exp = 9, Gold = 6 },
+	Caballero = { Name = "Caballero Hueco", HP = 120, ATK = 16, DEF = 6, Speed = 11, Range = 6, AtkCd = 1.8, Size = 1.2,
+		Color = Color3.fromRGB(90, 90, 100), Eye = Color3.fromRGB(255, 140, 0), Exp = 18, Gold = 12 },
+	Espectro = { Name = "Espectro", HP = 80, ATK = 20, DEF = 3, Speed = 17, Range = 6, AtkCd = 1.5, Size = 1.0,
+		Color = Color3.fromRGB(160, 140, 255), Eye = Color3.fromRGB(255, 255, 255), Exp = 15, Gold = 10, Ghost = true },
+	Cultista = { Name = "Cultista de Vor", HP = 160, ATK = 26, DEF = 8, Speed = 15, Range = 6, AtkCd = 1.3, Size = 1.1,
+		Color = Color3.fromRGB(60, 0, 20), Eye = Color3.fromRGB(255, 0, 0), Exp = 30, Gold = 20 },
+
+	-- JEFES
+	ReyGoblin = { Name = "Rey Goblin", HP = 450, ATK = 14, DEF = 3, Speed = 12, Range = 8, AtkCd = 1.6, Size = 2.0, Boss = true,
+		Color = Color3.fromRGB(90, 140, 40), Eye = Color3.fromRGB(255, 220, 0), Exp = 50, Gold = 40, SlamDmg = 25, SlamRadius = 16 },
+	Alfa = { Name = "Alfa del Bosque Marchito", HP = 900, ATK = 20, DEF = 5, Speed = 18, Range = 8, AtkCd = 1.3, Size = 2.2, Boss = true,
+		Color = Color3.fromRGB(30, 30, 45), Eye = Color3.fromRGB(0, 255, 200), Exp = 100, Gold = 80, SlamDmg = 40, SlamRadius = 18 },
+	Lich = { Name = "Lich de Cenizas", HP = 1800, ATK = 30, DEF = 8, Speed = 12, Range = 9, AtkCd = 1.5, Size = 2.4, Boss = true,
+		Color = Color3.fromRGB(200, 190, 170), Eye = Color3.fromRGB(120, 255, 0), Exp = 200, Gold = 150, SlamDmg = 60, SlamRadius = 20 },
+	Devorador = { Name = "Devorador de las Profundidades", HP = 3500, ATK = 42, DEF = 12, Speed = 13, Range = 10, AtkCd = 1.4, Size = 2.8, Boss = true,
+		Color = Color3.fromRGB(25, 0, 50), Eye = Color3.fromRGB(255, 0, 255), Exp = 400, Gold = 300, SlamDmg = 90, SlamRadius = 22 },
+	Vor = { Name = "VOR, Líder de la Gremio Oscura", HP = 9000, ATK = 60, DEF = 18, Speed = 16, Range = 10, AtkCd = 1.2, Size = 2.6, Boss = true,
+		Color = Color3.fromRGB(15, 15, 15), Eye = Color3.fromRGB(255, 0, 40), Exp = 1000, Gold = 800, SlamDmg = 140, SlamRadius = 24, Final = true },
+}
+
+---------------------------------------------------------------------
+-- MAZMORRAS: 3 pisos + 1 jefe. Costo: 10 energía.
+-- Floors: lista de oleadas {tipo, cantidad}
+---------------------------------------------------------------------
+Config.EnergyMax = 100
+Config.EnergyCost = 10
+Config.EnergyRegenSeconds = 30 -- 1 punto cada 30 s
+
+Config.Difficulties = {
+	{ Id = "Normal",    Name = "Normal",    Mult = 1.0, Reward = 1.0, Color = Color3.fromRGB(90, 200, 90) },
+	{ Id = "Hard",      Name = "Hard",      Mult = 1.8, Reward = 1.8, Color = Color3.fromRGB(255, 170, 40) },
+	{ Id = "Imposible", Name = "Imposible", Mult = 3.0, Reward = 3.0, Color = Color3.fromRGB(255, 40, 40) },
+}
+
+Config.DungeonOrder = { "Grieta", "Bosque", "Cripta", "Profundidades", "Ciudadela" }
+
+Config.Dungeons = {
+	Grieta = {
+		Name = "Grieta de los Goblins", MinRank = 1, Act = "Acto I",
+		Floor = Color3.fromRGB(60, 50, 40), Accent = Color3.fromRGB(120, 255, 80),
+		Floors = { { { "Goblin", 3 } }, { { "Goblin", 5 } }, { { "Goblin", 4 }, { "Lobo", 1 } } },
+		Boss = "ReyGoblin", Exp = 60, Gold = 50, Essence = 5,
+	},
+	Bosque = {
+		Name = "Bosque Marchito", MinRank = 2, Act = "Acto II",
+		Floor = Color3.fromRGB(30, 45, 35), Accent = Color3.fromRGB(0, 255, 200),
+		Floors = { { { "Lobo", 4 } }, { { "Lobo", 3 }, { "Goblin", 4 } }, { { "Lobo", 6 } } },
+		Boss = "Alfa", Exp = 140, Gold = 110, Essence = 12,
+	},
+	Cripta = {
+		Name = "Cripta Hueca", MinRank = 3, Act = "Acto III",
+		Floor = Color3.fromRGB(55, 55, 60), Accent = Color3.fromRGB(255, 140, 0),
+		Floors = { { { "Caballero", 3 } }, { { "Espectro", 3 }, { "Caballero", 2 } }, { { "Espectro", 5 } } },
+		Boss = "Lich", Exp = 300, Gold = 220, Essence = 25,
+	},
+	Profundidades = {
+		Name = "Profundidades del Abismo", MinRank = 4, Act = "Acto IV",
+		Floor = Color3.fromRGB(20, 5, 35), Accent = Color3.fromRGB(255, 0, 255),
+		Floors = { { { "Espectro", 4 }, { "Caballero", 2 } }, { { "Cultista", 3 } }, { { "Cultista", 3 }, { "Espectro", 3 } } },
+		Boss = "Devorador", Exp = 600, Gold = 450, Essence = 50,
+	},
+	Ciudadela = {
+		Name = "Ciudadela de Vor", MinRank = 6, Act = "Acto V",
+		Floor = Color3.fromRGB(15, 10, 10), Accent = Color3.fromRGB(255, 0, 40),
+		Floors = { { { "Cultista", 4 } }, { { "Cultista", 3 }, { "Caballero", 3 } }, { { "Cultista", 5 }, { "Espectro", 3 } } },
+		Boss = "Vor", Exp = 1500, Gold = 1200, Essence = 120,
+	},
+}
+
+---------------------------------------------------------------------
+-- MONETIZACIÓN (sin pay2win)
+-- Poné los IDs de tus Developer Products (Creator Dashboard). 0 = desactivado.
+---------------------------------------------------------------------
+Config.StartingGems = 50
+Config.GemProducts = {
+	{ ProductId = 0, Gems = 100,  Label = "100 Gemas" },
+	{ ProductId = 0, Gems = 500,  Label = "500 Gemas" },
+	{ ProductId = 0, Gems = 1200, Label = "1200 Gemas" },
+}
+Config.GemCosts = { EnergyRefill = 10, Revive = 50 }
+
+---------------------------------------------------------------------
+-- FINALES (Acto VI)
+---------------------------------------------------------------------
+Config.Endings = {
+	{ Id = "Union",      Name = "Unión",       Desc = "Unís el Abismo y la humanidad. Kael lucha a tu lado.", Title = "El Puente" },
+	{ Id = "Sacrificio", Name = "Sacrificio",  Desc = "Sellás el Abismo con tu propio poder.",                 Title = "El Sello" },
+	{ Id = "NuevoLider", Name = "Nuevo Líder", Desc = "Tomás el trono de Vor y gobernás las sombras.",          Title = "Monarca Abisal" },
+}
+
+return Config
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Story</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Narrativa (Aetheron). Diálogos según rango del jugador.
+
+local Story = {}
+
+Story.Intro = {
+	{ Speaker = "Vex", Text = "...Despertaste. Hace mil años el Abismo partió Aetheron en pedazos." },
+	{ Speaker = "Vex", Text = "No recordás tu nombre. Pero sentís el llamado, ¿verdad?" },
+	{ Speaker = "Lyra", Text = "¡Ey! ¿Estás bien? La aldea fue atacada y te encontré entre los escombros." },
+	{ Speaker = "Lyra", Text = "Ese brillo en tus manos... eres un Cazador Despierto. Elegí tu camino." },
+}
+
+-- Diálogos de Lyra (mentora) por índice de rango
+Story.Lyra = {
+	[1] = { "Soy Lyra, cazadora retirada de rango C.", "La Grieta de los Goblins está al norte. Empezá por ahí: 3 pisos y un jefe.", "Usá Q, E, R y F para tus poderes. Shift para esquivar los golpes del jefe." },
+	[2] = { "¡Rango D! Ya no sos un novato.", "Conocí a otro cazador como vos... se llama Kael. Tené cuidado con él.", "El Bosque Marchito te espera. Los lobos atacan en manada." },
+	[3] = { "Rango C. Igual que yo en mis mejores días.", "Cazadores están desapareciendo cerca de la Cripta Hueca.", "Evolucioná tus poderes en el Altar. Esencia + oro." },
+	[4] = { "Rango B... Tengo que contarte algo.", "La Gremio Oscura existe. Su líder, Vor, quiere esclavizar al Abismo.", "Bajá a las Profundidades. Ahí van a estar sus cultistas." },
+	[5] = { "Rango A. Se llevaron a Kael.", "Vor necesita a alguien como ustedes dos para su ritual.", "Alcanzá el rango S y vas a poder entrar a su Ciudadela." },
+	[6] = { "Rango S. Ya estás listo.", "La Ciudadela de Vor está abierta. Termina esto.", "Pase lo que pase... sos más que el Abismo." },
+	[7] = { "SS... ya no sé si sos humano o Abismo.", "Pero seguís siendo mi alumno." },
+	[8] = { "SSS. Leyenda viviente de Aetheron.", "Nadie llegó tan lejos. Nadie." },
+}
+
+Story.Kael = {
+	[1] = { "¿Otro Despierto? No te metas en mi camino, novato." },
+	[2] = { "Sentís lo mismo que yo, ¿no? Ese susurro en los sueños.", "Te reto: el que llegue primero a rango C es el mejor cazador." },
+	[3] = { "No está mal... para ser un E de hace poco.", "Los cazadores desaparecidos... algo los está llamando." },
+	[4] = { "Escuché que la Gremio Oscura busca Despiertos.", "Si me pasa algo, terminá lo que empezamos." },
+	[5] = { "..." },
+	[6] = { "(Kael fue capturado por Vor. Rescatalo en la Ciudadela.)" },
+	[7] = { "Me salvaste. Te debo la vida, compañero." },
+	[8] = { "Somos el Abismo y la humanidad a la vez. Juntos." },
+}
+
+-- Susurros de Vex al subir de rango
+Story.VexRankUp = {
+	[2] = "Rango D... El Abismo sonríe. Seguí bajando.",
+	[3] = "Rango C. Tus recuerdos están en las profundidades.",
+	[4] = "Rango B. ¿Notaste que tu aura se oscurece?",
+	[5] = "Rango A. Vor te teme. Por eso se llevó al otro.",
+	[6] = "Rango S. Ahora lo sabés: vos y el Abismo son uno.",
+	[7] = "Rango SS. El poder te reconoce como su dueño.",
+	[8] = "Rango SSS. Ya no hay nada más profundo que vos.",
+}
+
+Story.VorIntro = {
+	"¿Viniste a salvar al otro Despierto?",
+	"Ustedes son fragmentos del Abismo con forma humana.",
+	"Con su poder voy a encadenarlo para siempre. ¡De rodillas!",
+}
+
+Story.VorDefeat = "Imposible... el Abismo... te eligió a vos..."
+
+return Story
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000B"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">CombatService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: CombatService
+-- Valida y ejecuta ataques/poderes en el servidor (anti-trampas básico).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
+
+local Config = require(ReplicatedStorage:WaitForChild("AbyssShared"):WaitForChild("Config"))
+
+local CombatService = {}
+CombatService.Net = nil
+CombatService.Data = nil         -- DataService
+CombatService.GetEnemies = nil   -- function(player) -> { model, ... }  (lo asigna DungeonService)
+
+local state = {} -- player -> runtime combat state
+
+local function now()
+	return os.clock()
+end
+
+function CombatService.GetState(player)
+	local s = state[player]
+	if not s then
+		s = { Cooldowns = {}, IFrameUntil = 0, ShieldUntil = 0, ShieldRed = 0, BuffUntil = 0, BuffAmt = 0 }
+		state[player] = s
+	end
+	return s
+end
+
+function CombatService.ClearState(player)
+	state[player] = nil
+end
+
+local function getRoot(player)
+	local char = player.Character
+	if not char then return nil, nil end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not root or hum.Health <= 0 then return nil, nil end
+	return root, hum
+end
+
+local function flatUnit(v, fallback)
+	if typeof(v) ~= "Vector3" then return fallback end
+	local f = Vector3.new(v.X, 0, v.Z)
+	if f.Magnitude < 0.01 then return fallback end
+	return f.Unit
+end
+
+local function enemyRoot(m)
+	return m and m.Parent and m:FindFirstChild("HumanoidRootPart")
+end
+
+local function enemyAlive(m)
+	local h = m and m:FindFirstChildOfClass("Humanoid")
+	return h and h.Health > 0
+end
+
+---------------------------------------------------------------------
+-- Aplicar stats al personaje + aura según rango
+---------------------------------------------------------------------
+function CombatService.ApplyCharacter(player)
+	local char = player.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not root then return end
+	local d = CombatService.Data.Get(player)
+	local stats = CombatService.Data.GetStats(player)
+	hum.MaxHealth = stats.HP
+	hum.Health = stats.HP
+	hum.WalkSpeed = 12 + stats.VEL * 0.9
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+
+	local old = root:FindFirstChild("AbyssAura")
+	if old then old:Destroy() end
+	local oldLight = root:FindFirstChild("AbyssLight")
+	if oldLight then oldLight:Destroy() end
+	if d and d.Class then
+		local cls = Config.Classes[d.Class]
+		local r = stats.RankIndex
+		local darken = (r - 1) / 10 -- el aura se oscurece al subir de rango
+		local c1 = cls.Color:Lerp(Color3.new(0, 0, 0), darken)
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "AbyssAura"
+		pe.Color = ColorSequence.new(c1, Color3.fromRGB(10, 0, 20))
+		pe.LightEmission = 0.6
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 + r * 0.25), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		pe.Rate = 6 + r * 6
+		pe.Lifetime = NumberRange.new(0.6, 1.2)
+		pe.Speed = NumberRange.new(1, 2 + r * 0.5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Acceleration = Vector3.new(0, 4, 0)
+		pe.Parent = root
+		local light = Instance.new("PointLight")
+		light.Name = "AbyssLight"
+		light.Color = cls.Color
+		light.Range = 6 + r * 2
+		light.Brightness = 1.2
+		light.Parent = root
+	end
+end
+
+---------------------------------------------------------------------
+-- Daño
+---------------------------------------------------------------------
+function CombatService.DamageEnemy(player, enemy, mult)
+	if not enemyAlive(enemy) then return 0 end
+	local stats = CombatService.Data.GetStats(player)
+	local s = CombatService.GetState(player)
+	local atk = stats.ATK
+	if s.BuffUntil > now() then
+		atk = atk * (1 + s.BuffAmt)
+	end
+	local crit = math.random() < Config.CritChance
+	local raw = atk * mult * (crit and Config.CritMult or 1)
+	local dmg = math.max(1, math.floor(raw - (enemy:GetAttribute("DEF") or 0) * 0.5 + 0.5))
+	local hum = enemy:FindFirstChildOfClass("Humanoid")
+	enemy:SetAttribute("LastHitBy", player.UserId)
+	hum:TakeDamage(dmg)
+	local r = enemyRoot(enemy)
+	if r then
+		CombatService.Net:FireClient(player, "Popup", r.Position + Vector3.new(0, 3, 0), dmg, crit and "crit" or "hit")
+	end
+	return dmg
+end
+
+function CombatService.DamagePlayer(player, amount)
+	local root, hum = getRoot(player)
+	if not root then return 0 end
+	local s = CombatService.GetState(player)
+	local t = now()
+	if s.IFrameUntil > t then
+		CombatService.Net:FireClient(player, "Popup", root.Position + Vector3.new(0, 3, 0), 0, "dodge")
+		return 0
+	end
+	local stats = CombatService.Data.GetStats(player)
+	local dmg = math.max(1, amount - stats.DEF * 0.5)
+	if s.ShieldUntil > t then
+		dmg = dmg * (1 - s.ShieldRed)
+	end
+	dmg = math.floor(dmg + 0.5)
+	hum:TakeDamage(dmg)
+	CombatService.Net:FireClient(player, "Popup", root.Position + Vector3.new(0, 3, 0), dmg, "taken")
+	return dmg
+end
+
+---------------------------------------------------------------------
+-- Selección de objetivos
+---------------------------------------------------------------------
+local function enemiesFor(player)
+	if CombatService.GetEnemies then
+		return CombatService.GetEnemies(player)
+	end
+	return {}
+end
+
+local function hitCone(player, origin, look, range, mult)
+	local hits = 0
+	for _, e in ipairs(enemiesFor(player)) do
+		local r = enemyRoot(e)
+		if r and enemyAlive(e) then
+			local to = Vector3.new(r.Position.X - origin.X, 0, r.Position.Z - origin.Z)
+			local dist = to.Magnitude
+			local size = r.Size.X / 2
+			if dist <= range + size and (dist < 3 or to.Unit:Dot(look) > 0.25) then
+				CombatService.DamageEnemy(player, e, mult)
+				hits = hits + 1
+			end
+		end
+	end
+	return hits
+end
+
+local function hitCircle(player, center, radius, mult)
+	local hits = 0
+	for _, e in ipairs(enemiesFor(player)) do
+		local r = enemyRoot(e)
+		if r and enemyAlive(e) then
+			local to = Vector3.new(r.Position.X - center.X, 0, r.Position.Z - center.Z)
+			if to.Magnitude <= radius + r.Size.X / 2 then
+				CombatService.DamageEnemy(player, e, mult)
+				hits = hits + 1
+			end
+		end
+	end
+	return hits
+end
+
+local function hitLine(player, a, look, length, width, mult)
+	local hits = 0
+	for _, e in ipairs(enemiesFor(player)) do
+		local r = enemyRoot(e)
+		if r and enemyAlive(e) then
+			local to = Vector3.new(r.Position.X - a.X, 0, r.Position.Z - a.Z)
+			local along = to:Dot(look)
+			if along >= -2 and along <= length then
+				local perp = (to - look * along).Magnitude
+				if perp <= width + r.Size.X / 2 then
+					CombatService.DamageEnemy(player, e, mult)
+					hits = hits + 1
+				end
+			end
+		end
+	end
+	return hits
+end
+
+---------------------------------------------------------------------
+-- Invocaciones aliadas (espectros / bestias)
+---------------------------------------------------------------------
+function CombatService.SpawnAllies(player, count, duration, mult, color)
+	local root = getRoot(player)
+	if not root then return end
+	for i = 1, count do
+		task.spawn(function()
+			local ally = Instance.new("Part")
+			ally.Name = "Invocacion"
+			ally.Shape = Enum.PartType.Ball
+			ally.Size = Vector3.new(2.5, 2.5, 2.5)
+			ally.Material = Enum.Material.Neon
+			ally.Color = color
+			ally.Transparency = 0.2
+			ally.Anchored = true
+			ally.CanCollide = false
+			local ang = (i / count) * math.pi * 2
+			ally.Position = root.Position + Vector3.new(math.cos(ang) * 4, 2, math.sin(ang) * 4)
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 10
+			light.Parent = ally
+			local trail = Instance.new("ParticleEmitter")
+			trail.Color = ColorSequence.new(color)
+			trail.LightEmission = 1
+			trail.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+			trail.Rate = 30
+			trail.Lifetime = NumberRange.new(0.3, 0.6)
+			trail.Speed = NumberRange.new(0, 1)
+			trail.Parent = ally
+			ally.Parent = workspace
+			local endAt = now() + duration
+			local nextHit = 0
+			while now() < endAt and ally.Parent and player.Parent do
+				local best, bestDist = nil, math.huge
+				for _, e in ipairs(enemiesFor(player)) do
+					local r = enemyRoot(e)
+					if r and enemyAlive(e) then
+						local dd = (r.Position - ally.Position).Magnitude
+						if dd < bestDist then
+							best, bestDist = e, dd
+						end
+					end
+				end
+				if best then
+					local target = enemyRoot(best).Position + Vector3.new(0, 1, 0)
+					if bestDist > 4 then
+						local step = math.min(bestDist - 3, 30 * 0.1)
+						ally.Position = ally.Position + (target - ally.Position).Unit * step
+					elseif now() >= nextHit then
+						nextHit = now() + 0.7
+						CombatService.DamageEnemy(player, best, mult)
+					end
+				else
+					local pr = getRoot(player)
+					if pr then
+						local target = pr.Position + Vector3.new(math.cos(ang) * 4, 2, math.sin(ang) * 4)
+						ally.Position = ally.Position:Lerp(target, 0.2)
+					end
+				end
+				task.wait(0.1)
+			end
+			ally:Destroy()
+		end)
+	end
+end
+
+local function highlight(player, color, duration)
+	local char = player.Character
+	if not char then return end
+	local h = Instance.new("Highlight")
+	h.FillColor = color
+	h.FillTransparency = 0.6
+	h.OutlineColor = color
+	h.Parent = char
+	Debris:AddItem(h, duration)
+end
+
+---------------------------------------------------------------------
+-- Entradas del jugador
+---------------------------------------------------------------------
+function CombatService.BasicAttack(player, look)
+	local d = CombatService.Data.Get(player)
+	if not d or not d.Class then return end
+	local root = getRoot(player)
+	if not root then return end
+	local s = CombatService.GetState(player)
+	local stats = CombatService.Data.GetStats(player)
+	local cd = Config.BasicCooldown(stats.VEL)
+	local t = now()
+	if (s.Cooldowns.Basic or 0) > t + 0.1 then return end
+	s.Cooldowns.Basic = t + cd
+	look = flatUnit(look, root.CFrame.LookVector)
+	local cls = Config.Classes[d.Class]
+	hitCone(player, root.Position, look, Config.BasicAttack.Range, Config.BasicAttack.Mult)
+	CombatService.Net:FireAllClients("FX", "slash", { Pos = root.Position, Look = look, Range = Config.BasicAttack.Range, Color = cls.Color })
+end
+
+function CombatService.Dodge(player)
+	local s = CombatService.GetState(player)
+	local t = now()
+	if (s.Cooldowns.Dodge or 0) > t + 0.1 then return end
+	s.Cooldowns.Dodge = t + Config.DodgeCooldown
+	s.IFrameUntil = t + Config.DodgeIFrames
+end
+
+function CombatService.UseAbility(player, slot, look)
+	if slot ~= "Q" and slot ~= "E" and slot ~= "R" and slot ~= "F" then return end
+	local d = CombatService.Data.Get(player)
+	if not d or not d.Class then return end
+	local root, hum = getRoot(player)
+	if not root then return end
+	local cls = Config.Classes[d.Class]
+	local abilityId = cls.Abilities[slot]
+	local a = Config.Abilities[abilityId]
+	local tier = d.AbilityLevels[d.Class][slot] or 1
+	local s = CombatService.GetState(player)
+	local t = now()
+	if (s.Cooldowns[slot] or 0) > t + 0.15 then return end
+	s.Cooldowns[slot] = t + a.Cooldown
+
+	look = flatUnit(look, root.CFrame.LookVector)
+	local kind = Config.GetAbilityKind(abilityId, tier)
+	local mult = a.Mult * Config.TierMult[tier]
+	local range = (a.Range or 10) * (1 + (tier - 1) * 0.1)
+	local pos = root.Position
+	local fxData = { Pos = pos, Look = look, Range = range, Color = a.Color, Tier = tier }
+
+	if kind == "melee" then
+		hitCone(player, pos, look, range, mult)
+		CombatService.Net:FireAllClients("FX", "slash", fxData)
+	elseif kind == "aoe" then
+		if a.TierKind and a.TierKind[tier] then
+			range = 14 -- evolución a área (ej: Tornado Oscuro)
+			fxData.Range = range
+		end
+		hitCircle(player, pos, range, mult)
+		CombatService.Net:FireAllClients("FX", "nova", fxData)
+		if a.SummonAtTier and tier >= a.SummonAtTier then
+			CombatService.SpawnAllies(player, 3, 8, 0.6 * Config.TierMult[tier], a.Color)
+		end
+	elseif kind == "projectile" then
+		hitLine(player, pos, look, range, 3.5, mult)
+		CombatService.Net:FireAllClients("FX", "beam", fxData)
+	elseif kind == "dash" then
+		hitLine(player, pos, look, range, 5, mult)
+		s.IFrameUntil = t + 0.4
+		CombatService.Net:FireClient(player, "DashMove", look, range)
+		CombatService.Net:FireAllClients("FX", "dash", fxData)
+	elseif kind == "shield" then
+		s.ShieldUntil = t + a.Duration * (1 + (tier - 1) * 0.2)
+		s.ShieldRed = math.min(0.85, a.Reduction + (tier - 1) * 0.07)
+		highlight(player, a.Color, a.Duration)
+		CombatService.Net:FireAllClients("FX", "shield", fxData)
+	elseif kind == "heal" then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * a.HealPct * Config.TierMult[tier])
+		s.ShieldUntil = t + a.Duration
+		s.ShieldRed = a.Reduction
+		highlight(player, a.Color, a.Duration)
+		CombatService.Net:FireAllClients("FX", "heal", fxData)
+	elseif kind == "buff" then
+		s.BuffUntil = t + a.Duration
+		s.BuffAmt = a.AtkBonus * Config.TierMult[tier]
+		highlight(player, a.Color, a.Duration)
+		CombatService.Net:FireAllClients("FX", "buff", fxData)
+	elseif kind == "summon" then
+		CombatService.SpawnAllies(player, (a.Count or 2) + (tier - 1), a.Duration, mult, a.Color)
+		CombatService.Net:FireAllClients("FX", "nova", { Pos = pos, Look = look, Range = 6, Color = a.Color })
+	end
+	CombatService.Net:FireClient(player, "Cooldown", slot, a.Cooldown)
+end
+
+Players.PlayerRemoving:Connect(function(p)
+	state[p] = nil
+end)
+
+return CombatService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DataService
+-- Carga/guarda el perfil del jugador en DataStore y calcula stats.
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("AbyssShared"):WaitForChild("Config"))
+
+local DataService = {}
+DataService.Profiles = {}
+DataService.Net = nil -- RemoteEvent, lo asigna Main
+
+local STORE_NAME = "AbyssSurge_v1"
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[AbyssSurge] DataStore no disponible (activá 'Enable Studio Access to API Services'). Se juega sin guardar.")
+	end
+end
+
+local function defaultProfile()
+	local abilityLevels = {}
+	for _, classId in ipairs(Config.ClassOrder) do
+		abilityLevels[classId] = { Q = 1, E = 1, R = 1, F = 1 }
+	end
+	return {
+		Class = nil,
+		Exp = 0,
+		Gold = 0,
+		Essence = 0,
+		Gems = Config.StartingGems,
+		Energy = Config.EnergyMax,
+		EnergyTs = os.time(),
+		AbilityLevels = abilityLevels,
+		Cleared = {},
+		Ending = nil,
+		SeenIntro = false,
+	}
+end
+
+-- Completa campos faltantes (para perfiles viejos)
+local function reconcile(data)
+	local base = defaultProfile()
+	for k, v in pairs(base) do
+		if data[k] == nil then
+			data[k] = v
+		end
+	end
+	for _, classId in ipairs(Config.ClassOrder) do
+		if not data.AbilityLevels[classId] then
+			data.AbilityLevels[classId] = { Q = 1, E = 1, R = 1, F = 1 }
+		end
+	end
+	return data
+end
+
+function DataService.Load(player)
+	local data = nil
+	if store then
+		local ok, result = pcall(function()
+			return store:GetAsync("p_" .. player.UserId)
+		end)
+		if ok and type(result) == "table" then
+			data = result
+		elseif not ok then
+			warn("[AbyssSurge] Error cargando datos: " .. tostring(result))
+		end
+	end
+	data = reconcile(data or defaultProfile())
+	DataService.Profiles[player] = data
+	DataService.RegenEnergy(player)
+	return data
+end
+
+function DataService.Save(player)
+	local data = DataService.Profiles[player]
+	if not data or not store then return end
+	local ok, err = pcall(function()
+		store:SetAsync("p_" .. player.UserId, data)
+	end)
+	if not ok then
+		warn("[AbyssSurge] Error guardando datos: " .. tostring(err))
+	end
+end
+
+function DataService.Get(player)
+	return DataService.Profiles[player]
+end
+
+function DataService.Release(player)
+	DataService.Save(player)
+	DataService.Profiles[player] = nil
+end
+
+-- Regeneración de energía basada en tiempo (también offline)
+function DataService.RegenEnergy(player)
+	local d = DataService.Profiles[player]
+	if not d then return end
+	local now = os.time()
+	if d.Energy >= Config.EnergyMax then
+		d.EnergyTs = now
+		return
+	end
+	local gained = math.floor((now - d.EnergyTs) / Config.EnergyRegenSeconds)
+	if gained > 0 then
+		d.Energy = math.min(Config.EnergyMax, d.Energy + gained)
+		d.EnergyTs = d.EnergyTs + gained * Config.EnergyRegenSeconds
+	end
+end
+
+function DataService.GetRankIndex(player)
+	local d = DataService.Profiles[player]
+	if not d then return 1 end
+	return Config.GetRankIndex(d.Exp)
+end
+
+-- Stats finales del jugador (clase + rango)
+function DataService.GetStats(player)
+	local d = DataService.Profiles[player]
+	if not d or not d.Class then
+		return { HP = 100, ATK = 5, DEF = 2, VEL = 8, RankIndex = 1 }
+	end
+	local c = Config.Classes[d.Class]
+	local rankIndex = Config.GetRankIndex(d.Exp)
+	local mult = 1 + (rankIndex - 1) * Config.RankStatBonus
+	return {
+		HP = math.floor(c.HP * mult),
+		ATK = c.ATK * mult,
+		DEF = c.DEF * mult,
+		VEL = c.VEL,
+		RankIndex = rankIndex,
+	}
+end
+
+-- Devuelve true si subió de rango (nuevo índice)
+function DataService.AddRewards(player, exp, gold, essence)
+	local d = DataService.Profiles[player]
+	if not d then return false, 1 end
+	local before = Config.GetRankIndex(d.Exp)
+	d.Exp = d.Exp + math.floor(exp)
+	d.Gold = d.Gold + math.floor(gold)
+	d.Essence = d.Essence + math.floor(essence)
+	local after = Config.GetRankIndex(d.Exp)
+	return after > before, after
+end
+
+-- Envía el estado completo al cliente (para la UI)
+function DataService.Push(player)
+	local d = DataService.Profiles[player]
+	if not d or not DataService.Net then return end
+	DataService.RegenEnergy(player)
+	local stats = DataService.GetStats(player)
+	local rank = Config.Ranks[stats.RankIndex]
+	local nextRank = Config.Ranks[stats.RankIndex + 1]
+	DataService.Net:FireClient(player, "State", {
+		Class = d.Class,
+		Exp = d.Exp,
+		RankIndex = stats.RankIndex,
+		RankName = rank.Name,
+		NextExp = nextRank and nextRank.Exp or nil,
+		Gold = d.Gold,
+		Essence = d.Essence,
+		Gems = d.Gems,
+		Energy = d.Energy,
+		EnergyMax = Config.EnergyMax,
+		AbilityLevels = d.Class and d.AbilityLevels[d.Class] or nil,
+		Cleared = d.Cleared,
+		Ending = d.Ending,
+		Stats = stats,
+	})
+	-- leaderstats
+	local ls = player:FindFirstChild("leaderstats")
+	if ls then
+		ls.Rango.Value = rank.Name
+		ls.Oro.Value = d.Gold
+	end
+end
+
+function DataService.Init()
+	task.spawn(function()
+		while true do
+			task.wait(120)
+			for _, p in ipairs(Players:GetPlayers()) do
+				DataService.Save(p)
+			end
+		end
+	end)
+	game:BindToClose(function()
+		for _, p in ipairs(Players:GetPlayers()) do
+			DataService.Save(p)
+		end
+	end)
+end
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">DungeonService</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: DungeonService
+-- Mazmorras: 3 pisos + 1 jefe. IA de enemigos, recompensas, muerte y revivir.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("AbyssShared")
+local Config = require(Shared:WaitForChild("Config"))
+local Story = require(Shared:WaitForChild("Story"))
+
+local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+local EnemyFactory = require(script.Parent:WaitForChild("EnemyFactory"))
+
+local DungeonService = {}
+DungeonService.Net = nil
+DungeonService.Data = nil
+DungeonService.Combat = nil
+
+local runs = {}     -- player -> run
+local enemyAI = {}  -- model -> ai data
+local slotCounter = 0
+
+local function getDiff(diffId)
+	for _, d in ipairs(Config.Difficulties) do
+		if d.Id == diffId then return d end
+	end
+	return Config.Difficulties[1]
+end
+
+local function notify(player, text, kind)
+	DungeonService.Net:FireClient(player, "Notify", text, kind or "info")
+end
+
+function DungeonService.GetRun(player)
+	return runs[player]
+end
+
+function DungeonService.GetEnemies(player)
+	local run = runs[player]
+	if not run then return {} end
+	return run.Enemies
+end
+
+local function teleport(player, cf)
+	local char = player.Character
+	if char and char.PrimaryPart then
+		char:PivotTo(cf)
+	end
+end
+
+local function removeEnemy(run, model)
+	for i, m in ipairs(run.Enemies) do
+		if m == model then
+			table.remove(run.Enemies, i)
+			break
+		end
+	end
+	enemyAI[model] = nil
+end
+
+local function spawnEnemy(player, run, typeId, pos)
+	local model, hum, def = EnemyFactory.Create(typeId, run.Diff.Mult, pos, run.Arena.Model)
+	table.insert(run.Enemies, model)
+	enemyAI[model] = {
+		Def = def, Hum = hum, Player = player, Run = run,
+		NextAtk = os.clock() + 1, NextSlam = os.clock() + 4,
+		DiffMult = run.Diff.Mult,
+	}
+	hum.Died:Connect(function()
+		if not run.Active then return end
+		run.Exp = run.Exp + def.Exp * run.Diff.Reward
+		run.Gold = run.Gold + def.Gold * run.Diff.Reward
+		local r = model:FindFirstChild("HumanoidRootPart")
+		if r then
+			DungeonService.Net:FireClient(player, "Popup", r.Position + Vector3.new(0, 5, 0), math.floor(def.Exp * run.Diff.Reward), "exp")
+		end
+		removeEnemy(run, model)
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.Material = Enum.Material.Neon
+				p.Color = Color3.fromRGB(30, 0, 50)
+			end
+		end
+		task.delay(0.8, function()
+			if model then model:Destroy() end
+		end)
+	end)
+	if def.Boss then
+		hum.HealthChanged:Connect(function(h)
+			DungeonService.Net:FireClient(player, "BossBar", def.Name, math.max(0, h), hum.MaxHealth)
+		end)
+		DungeonService.Net:FireClient(player, "BossBar", def.Name, hum.MaxHealth, hum.MaxHealth)
+	end
+	return model
+end
+
+local function randomArenaPos(run, minFromSpawn)
+	local o = run.Arena.Origin
+	local h = run.Arena.Half
+	for _ = 1, 10 do
+		local p = o + Vector3.new(math.random(-h, h), 0, math.random(-h, h * 0.3))
+		if (p - run.Arena.SpawnCFrame.Position).Magnitude > (minFromSpawn or 25) then
+			return p
+		end
+	end
+	return o
+end
+
+local function waitClear(run)
+	while run.Active and #run.Enemies > 0 do
+		task.wait(0.3)
+	end
+	return run.Active
+end
+
+local function runSequence(player, run)
+	local dungeon = Config.Dungeons[run.DungeonId]
+	task.wait(1.5)
+	for floorIdx, wave in ipairs(dungeon.Floors) do
+		if not run.Active then return end
+		run.Floor = floorIdx
+		DungeonService.Net:FireClient(player, "Floor", floorIdx, #dungeon.Floors)
+		notify(player, "Piso " .. floorIdx .. " / " .. #dungeon.Floors, "floor")
+		task.wait(1.2)
+		for _, group in ipairs(wave) do
+			for _ = 1, group[2] do
+				if not run.Active then return end
+				spawnEnemy(player, run, group[1], randomArenaPos(run, 25))
+				task.wait(0.25)
+			end
+		end
+		if not waitClear(run) then return end
+		notify(player, "¡Piso despejado!", "good")
+		task.wait(2)
+	end
+	-- JEFE
+	if not run.Active then return end
+	run.Floor = 4
+	local bossDef = Config.Enemies[dungeon.Boss]
+	DungeonService.Net:FireClient(player, "Floor", 4, #dungeon.Floors)
+	if bossDef.Final then
+		DungeonService.Net:FireClient(player, "Dialogue", "Vor", Story.VorIntro)
+		task.wait(5)
+	else
+		notify(player, "¡JEFE: " .. bossDef.Name .. "!", "boss")
+		task.wait(1.5)
+	end
+	if not run.Active then return end
+	spawnEnemy(player, run, dungeon.Boss, run.Arena.Origin + Vector3.new(0, 0, -20))
+	if not waitClear(run) then return end
+	if bossDef.Final then
+		DungeonService.Net:FireClient(player, "Dialogue", "Vor", { Story.VorDefeat })
+		task.wait(3)
+	end
+	DungeonService.EndRun(player, true)
+end
+
+---------------------------------------------------------------------
+-- Entrar / salir
+---------------------------------------------------------------------
+function DungeonService.Enter(player, dungeonId, diffId)
+	local Data = DungeonService.Data
+	local d = Data.Get(player)
+	local dungeon = Config.Dungeons[dungeonId]
+	if not d or not dungeon then return end
+	if runs[player] then
+		notify(player, "Ya estás en una mazmorra.", "bad")
+		return
+	end
+	if not d.Class then
+		notify(player, "Primero elegí tu clase.", "bad")
+		return
+	end
+	local rankIndex = Config.GetRankIndex(d.Exp)
+	if rankIndex < dungeon.MinRank then
+		notify(player, "Necesitás rango " .. Config.Ranks[dungeon.MinRank].Name .. " para entrar.", "bad")
+		return
+	end
+	Data.RegenEnergy(player)
+	if d.Energy < Config.EnergyCost then
+		notify(player, "Sin energía. Esperá o recargá con gemas.", "bad")
+		return
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return end
+
+	if d.Energy >= Config.EnergyMax then
+		d.EnergyTs = os.time()
+	end
+	d.Energy = d.Energy - Config.EnergyCost
+
+	slotCounter = slotCounter + 1
+	local diff = getDiff(diffId)
+	local run = {
+		DungeonId = dungeonId, Diff = diff, Active = true, Enemies = {}, Floor = 0,
+		Exp = 0, Gold = 0, Dead = false, PendingRevive = false,
+	}
+	run.Arena = WorldBuilder.BuildArena(slotCounter, dungeonId)
+	runs[player] = run
+
+	player:SetAttribute("InDungeon", true)
+	hum.Health = hum.MaxHealth
+	teleport(player, run.Arena.SpawnCFrame)
+	DungeonService.Net:FireClient(player, "DungeonStart", dungeon.Name, diff.Name, dungeon.Act)
+	Data.Push(player)
+	task.spawn(runSequence, player, run)
+end
+
+function DungeonService.EndRun(player, success)
+	local run = runs[player]
+	if not run or not run.Active then return end
+	run.Active = false
+	runs[player] = nil
+	for _, m in ipairs(run.Enemies) do
+		enemyAI[m] = nil
+	end
+	player:SetAttribute("InDungeon", false)
+	DungeonService.Net:FireClient(player, "BossBar", nil)
+
+	local Data = DungeonService.Data
+	local d = Data.Get(player)
+	local dungeon = Config.Dungeons[run.DungeonId]
+	local result = { Success = success, Dungeon = dungeon.Name }
+	if success and d then
+		local firstClear = not d.Cleared[run.DungeonId]
+		local mult = run.Diff.Reward * (firstClear and 1.5 or 1)
+		local exp = dungeon.Exp * mult + run.Exp
+		local gold = dungeon.Gold * mult + run.Gold
+		local essence = dungeon.Essence * mult
+		d.Cleared[run.DungeonId] = true
+		local rankUp, newRank = Data.AddRewards(player, exp, gold, essence)
+		result.Exp = math.floor(exp)
+		result.Gold = math.floor(gold)
+		result.Essence = math.floor(essence)
+		result.FirstClear = firstClear
+		result.RankUp = rankUp
+		result.RankName = Config.Ranks[newRank].Name
+		if rankUp then
+			DungeonService.Net:FireClient(player, "Vex", Story.VexRankUp[newRank] or "...")
+		end
+		if Config.Enemies[dungeon.Boss].Final and not d.Ending then
+			result.ChooseEnding = true
+		end
+	end
+	DungeonService.Net:FireClient(player, "DungeonEnd", result)
+	Data.Push(player)
+
+	task.delay(success and 4 or 0.5, function()
+		if player.Parent then
+			if success then
+				teleport(player, WorldBuilder.HubSpawn)
+			end
+			DungeonService.Combat.ApplyCharacter(player)
+		end
+		if run.Arena and run.Arena.Model then
+			run.Arena.Model:Destroy()
+		end
+	end)
+end
+
+function DungeonService.Leave(player)
+	local run = runs[player]
+	if not run then return end
+	DungeonService.EndRun(player, false)
+	teleport(player, WorldBuilder.HubSpawn)
+end
+
+---------------------------------------------------------------------
+-- Muerte / revivir
+---------------------------------------------------------------------
+function DungeonService.OnPlayerDied(player)
+	local run = runs[player]
+	if not run or not run.Active then return end
+	run.Dead = true
+	local d = DungeonService.Data.Get(player)
+	local canRevive = d and d.Gems >= Config.GemCosts.Revive
+	DungeonService.Net:FireClient(player, "DungeonDeath", canRevive, Config.GemCosts.Revive)
+end
+
+function DungeonService.Revive(player)
+	local run = runs[player]
+	if not run or not run.Active or not run.Dead then return end
+	local d = DungeonService.Data.Get(player)
+	if not d or d.Gems < Config.GemCosts.Revive then return end
+	d.Gems = d.Gems - Config.GemCosts.Revive
+	run.PendingRevive = true
+	player:LoadCharacter()
+end
+
+-- Llamar desde CharacterAdded. Devuelve true si el jugador vuelve a la mazmorra.
+function DungeonService.OnCharacterAdded(player, char)
+	local run = runs[player]
+	if not run or not run.Active then return false end
+	if run.PendingRevive then
+		run.PendingRevive = false
+		run.Dead = false
+		task.spawn(function()
+			char:WaitForChild("HumanoidRootPart")
+			task.wait(0.2)
+			DungeonService.Combat.ApplyCharacter(player)
+			char:PivotTo(run.Arena.SpawnCFrame)
+			notify(player, "¡Reviviste!", "good")
+			DungeonService.Data.Push(player)
+		end)
+		return true
+	end
+	-- murió y no revivió: falla la mazmorra
+	DungeonService.EndRun(player, false)
+	return false
+end
+
+---------------------------------------------------------------------
+-- IA de enemigos
+---------------------------------------------------------------------
+local function tickEnemy(model, ai, t)
+	local hum = ai.Hum
+	if not model.Parent or hum.Health <= 0 then return end
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local char = ai.Player.Character
+	local proot = char and char:FindFirstChild("HumanoidRootPart")
+	local phum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not proot or not phum or phum.Health <= 0 then
+		hum:MoveTo(root and root.Position or Vector3.new())
+		return
+	end
+	local def = ai.Def
+	local offset = proot.Position - root.Position
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local dist = flat.Magnitude
+	if dist > def.Range then
+		hum:MoveTo(proot.Position)
+	else
+		if dist > 0.1 then
+			hum:MoveTo(root.Position + flat.Unit * 0.5)
+		end
+		if t >= ai.NextAtk then
+			ai.NextAtk = t + def.AtkCd
+			DungeonService.Net:FireClient(ai.Player, "FX", "enemyWindup", { Pos = root.Position, Color = def.Eye })
+			task.delay(0.35, function()
+				if hum.Health <= 0 or not model.Parent then return end
+				local pr = ai.Player.Character and ai.Player.Character:FindFirstChild("HumanoidRootPart")
+				if pr and (pr.Position - root.Position).Magnitude <= def.Range + 3 then
+					DungeonService.Combat.DamagePlayer(ai.Player, (model:GetAttribute("ATK") or def.ATK))
+				end
+			end)
+		end
+	end
+	-- golpe en área de los jefes (telegrafiado: ¡esquivá con Shift!)
+	if def.Boss and t >= ai.NextSlam then
+		local interval = 7 / math.sqrt(ai.DiffMult)
+		ai.NextSlam = t + interval
+		local center = Vector3.new(root.Position.X, ai.Run.Arena.Origin.Y + 3, root.Position.Z)
+		DungeonService.Net:FireClient(ai.Player, "FX", "telegraph", { Pos = center, Range = def.SlamRadius, Time = 1.2 })
+		task.delay(1.2, function()
+			if hum.Health <= 0 or not model.Parent then return end
+			local pr = ai.Player.Character and ai.Player.Character:FindFirstChild("HumanoidRootPart")
+			if pr then
+				local fd = Vector3.new(pr.Position.X - center.X, 0, pr.Position.Z - center.Z).Magnitude
+				if fd <= def.SlamRadius then
+					DungeonService.Combat.DamagePlayer(ai.Player, def.SlamDmg * ai.DiffMult)
+				end
+			end
+			DungeonService.Net:FireClient(ai.Player, "FX", "nova", { Pos = center, Range = def.SlamRadius, Color = Color3.fromRGB(255, 30, 30), Look = Vector3.new(0, 0, -1) })
+		end)
+	end
+end
+
+function DungeonService.Init()
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc = acc + dt
+		if acc < 0.15 then return end
+		acc = 0
+		local t = os.clock()
+		for model, ai in pairs(enemyAI) do
+			if ai.Run.Active then
+				local ok, err = pcall(tickEnemy, model, ai, t)
+				if not ok then
+					warn("[AbyssSurge] IA: " .. tostring(err))
+					enemyAI[model] = nil
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		local run = runs[p]
+		if run then
+			run.Active = false
+			runs[p] = nil
+			for _, m in ipairs(run.Enemies) do enemyAI[m] = nil end
+			if run.Arena and run.Arena.Model then run.Arena.Model:Destroy() end
+		end
+	end)
+end
+
+return DungeonService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">EnemyFactory</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: EnemyFactory
+-- Crea enemigos y jefes hechos de partes (sin assets externos).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("AbyssShared"):WaitForChild("Config"))
+
+local EnemyFactory = {}
+
+local function weld(a, b)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = a
+end
+
+local function bodyPart(model, root, name, size, offset, color, material, transparency)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = root.CFrame * offset
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Transparency = transparency or 0
+	p.CanCollide = false
+	p.Massless = true
+	p.Anchored = false
+	p.Parent = model
+	weld(root, p)
+	return p
+end
+
+local function healthBar(model, head, def, isBoss)
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "HPBar"
+	bb.Size = UDim2.new(0, isBoss and 0 or 110, 0, isBoss and 0 or 26)
+	bb.StudsOffset = Vector3.new(0, 2.2 * (def.Size or 1), 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 90
+	bb.Enabled = not isBoss -- los jefes usan la barra grande en la UI
+	bb.Parent = head
+	local nameL = Instance.new("TextLabel")
+	nameL.Size = UDim2.new(1, 0, 0.5, 0)
+	nameL.BackgroundTransparency = 1
+	nameL.Text = def.Name
+	nameL.TextColor3 = Color3.new(1, 1, 1)
+	nameL.TextStrokeTransparency = 0.4
+	nameL.Font = Enum.Font.GothamBold
+	nameL.TextScaled = true
+	nameL.Parent = bb
+	local back = Instance.new("Frame")
+	back.Size = UDim2.new(1, 0, 0.4, 0)
+	back.Position = UDim2.new(0, 0, 0.55, 0)
+	back.BackgroundColor3 = Color3.fromRGB(20, 0, 10)
+	back.BorderSizePixel = 0
+	back.Parent = bb
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = Color3.fromRGB(220, 40, 60)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	return fill
+end
+
+-- typeId: clave en Config.Enemies. level: multiplicador de dificultad.
+function EnemyFactory.Create(typeId, diffMult, position, parent)
+	local def = Config.Enemies[typeId]
+	local s = def.Size or 1
+	local model = Instance.new("Model")
+	model.Name = typeId
+
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1) * s
+	root.Transparency = 1
+	root.CanCollide = true
+	root.CFrame = CFrame.new(position + Vector3.new(0, 3 * s, 0))
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local mat = def.Ghost and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	local transp = def.Ghost and 0.45 or 0
+	local torso = bodyPart(model, root, "Torso", Vector3.new(2, 2, 1.2) * s, CFrame.new(0, 0, 0), def.Color, mat, transp)
+	local head = bodyPart(model, root, "Head", Vector3.new(1.4, 1.4, 1.4) * s, CFrame.new(0, 1.8 * s, 0), def.Color:Lerp(Color3.new(0, 0, 0), 0.25), mat, transp)
+	bodyPart(model, root, "EyeL", Vector3.new(0.3, 0.3, 0.1) * s, CFrame.new(-0.3 * s, 1.9 * s, -0.71 * s), def.Eye, Enum.Material.Neon)
+	bodyPart(model, root, "EyeR", Vector3.new(0.3, 0.3, 0.1) * s, CFrame.new(0.3 * s, 1.9 * s, -0.71 * s), def.Eye, Enum.Material.Neon)
+	bodyPart(model, root, "ArmL", Vector3.new(0.8, 2, 0.8) * s, CFrame.new(-1.45 * s, -0.1 * s, 0), def.Color, mat, transp)
+	bodyPart(model, root, "ArmR", Vector3.new(0.8, 2, 0.8) * s, CFrame.new(1.45 * s, -0.1 * s, 0), def.Color, mat, transp)
+	if not def.Ghost then
+		bodyPart(model, root, "LegL", Vector3.new(0.8, 1.9, 0.8) * s, CFrame.new(-0.5 * s, -1.95 * s, 0), def.Color:Lerp(Color3.new(0, 0, 0), 0.4))
+		bodyPart(model, root, "LegR", Vector3.new(0.8, 1.9, 0.8) * s, CFrame.new(0.5 * s, -1.95 * s, 0), def.Color:Lerp(Color3.new(0, 0, 0), 0.4))
+	end
+	if def.Boss then
+		-- corona / cuernos y aura
+		bodyPart(model, root, "HornL", Vector3.new(0.3, 1.2, 0.3) * s, CFrame.new(-0.5 * s, 2.9 * s, 0) * CFrame.Angles(0, 0, math.rad(20)), def.Eye, Enum.Material.Neon)
+		bodyPart(model, root, "HornR", Vector3.new(0.3, 1.2, 0.3) * s, CFrame.new(0.5 * s, 2.9 * s, 0) * CFrame.Angles(0, 0, math.rad(-20)), def.Eye, Enum.Material.Neon)
+		local light = Instance.new("PointLight")
+		light.Color = def.Eye
+		light.Range = 20
+		light.Brightness = 3
+		light.Parent = torso
+		local pe = Instance.new("ParticleEmitter")
+		pe.Color = ColorSequence.new(def.Eye, Color3.new(0, 0, 0))
+		pe.LightEmission = 0.7
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
+		pe.Rate = 30
+		pe.Lifetime = NumberRange.new(0.6, 1.2)
+		pe.Speed = NumberRange.new(2, 5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Parent = torso
+	end
+
+	local hum = Instance.new("Humanoid")
+	hum.RigType = Enum.HumanoidRigType.R15
+	hum.HipHeight = 2 * s
+	hum.MaxHealth = math.floor(def.HP * diffMult)
+	hum.Health = hum.MaxHealth
+	hum.WalkSpeed = def.Speed
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.BreakJointsOnDeath = false
+	hum.Parent = model
+
+	model:SetAttribute("Enemy", true)
+	model:SetAttribute("TypeId", typeId)
+	model:SetAttribute("ATK", def.ATK * diffMult)
+	model:SetAttribute("DEF", def.DEF * diffMult)
+	model:SetAttribute("Boss", def.Boss == true)
+
+	local fill = healthBar(model, head, def, def.Boss)
+	hum.HealthChanged:Connect(function(h)
+		fill.Size = UDim2.new(math.clamp(h / hum.MaxHealth, 0, 1), 0, 1, 0)
+	end)
+
+	model.Parent = parent
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	return model, hum, def
+end
+
+return EnemyFactory
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX00000009"><Properties><string name="Name">Main</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Main (servidor)
+-- Punto de entrada: arma el mundo, conecta jugadores y procesa la red.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Shared = ReplicatedStorage:WaitForChild("AbyssShared")
+local Config = require(Shared:WaitForChild("Config"))
+local Story = require(Shared:WaitForChild("Story"))
+
+local Server = script.Parent
+local DataService = require(Server:WaitForChild("DataService"))
+local WorldBuilder = require(Server:WaitForChild("WorldBuilder"))
+local CombatService = require(Server:WaitForChild("CombatService"))
+local DungeonService = require(Server:WaitForChild("DungeonService"))
+
+-- Red: un solo RemoteEvent con acciones
+local Net = Shared:FindFirstChild("Net")
+if not Net then
+	Net = Instance.new("RemoteEvent")
+	Net.Name = "Net"
+	Net.Parent = Shared
+end
+
+DataService.Net = Net
+CombatService.Net = Net
+CombatService.Data = DataService
+CombatService.GetEnemies = DungeonService.GetEnemies
+DungeonService.Net = Net
+DungeonService.Data = DataService
+DungeonService.Combat = CombatService
+
+Players.RespawnTime = 6
+-- Shift se usa para esquivar: desactivamos el Shift Lock
+game:GetService("StarterPlayer").EnableMouseLockOption = false
+
+-- Mundo
+WorldBuilder.SetupLighting()
+WorldBuilder.BuildHub()
+DataService.Init()
+DungeonService.Init()
+
+---------------------------------------------------------------------
+-- Interacciones del mundo (ProximityPrompts)
+---------------------------------------------------------------------
+for dungeonId, prompt in pairs(WorldBuilder.Portals) do
+	prompt.Triggered:Connect(function(player)
+		Net:FireClient(player, "OpenDungeon", dungeonId)
+	end)
+end
+
+WorldBuilder.AltarPrompt.Triggered:Connect(function(player)
+	Net:FireClient(player, "OpenAltar")
+end)
+
+WorldBuilder.ShopPrompt.Triggered:Connect(function(player)
+	Net:FireClient(player, "OpenShop")
+end)
+
+WorldBuilder.LyraPrompt.Triggered:Connect(function(player)
+	local r = DataService.GetRankIndex(player)
+	Net:FireClient(player, "Dialogue", "Lyra", Story.Lyra[r] or Story.Lyra[1])
+end)
+
+WorldBuilder.KaelPrompt.Triggered:Connect(function(player)
+	local d = DataService.Get(player)
+	if not d then return end
+	local lines
+	if d.Cleared.Ciudadela then
+		lines = Story.Kael[d.Ending and 8 or 7]
+	else
+		lines = Story.Kael[math.min(Config.GetRankIndex(d.Exp), 6)]
+	end
+	Net:FireClient(player, "Dialogue", "Kael", lines)
+end)
+
+---------------------------------------------------------------------
+-- Jugadores
+---------------------------------------------------------------------
+local function onCharacter(player, char)
+	local hum = char:WaitForChild("Humanoid")
+	char:WaitForChild("HumanoidRootPart")
+	local backInDungeon = DungeonService.OnCharacterAdded(player, char)
+	if not backInDungeon then
+		CombatService.ApplyCharacter(player)
+	end
+	hum.Died:Connect(function()
+		DungeonService.OnPlayerDied(player)
+	end)
+end
+
+local function onPlayerAdded(player)
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+	local rango = Instance.new("StringValue")
+	rango.Name = "Rango"
+	rango.Value = "E"
+	rango.Parent = ls
+	local oro = Instance.new("IntValue")
+	oro.Name = "Oro"
+	oro.Parent = ls
+	ls.Parent = player
+
+	player:SetAttribute("InDungeon", false)
+	local d = DataService.Load(player)
+
+	player.CharacterAdded:Connect(function(char)
+		onCharacter(player, char)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+
+	DataService.Push(player)
+	if not d.SeenIntro or not d.Class then
+		Net:FireClient(player, "Intro", Story.Intro)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, p)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	DataService.Release(player)
+end)
+
+-- Energía: refrescar UI cada 30 s
+task.spawn(function()
+	while true do
+		task.wait(Config.EnergyRegenSeconds)
+		for _, p in ipairs(Players:GetPlayers()) do
+			DataService.Push(p)
+		end
+	end
+end)
+
+---------------------------------------------------------------------
+-- Acciones del cliente
+---------------------------------------------------------------------
+local handlers = {}
+
+handlers.RequestState = function(player)
+	DataService.Push(player)
+end
+
+handlers.ChooseClass = function(player, classId)
+	local d = DataService.Get(player)
+	if not d or type(classId) ~= "string" or not Config.Classes[classId] then return end
+	if player:GetAttribute("InDungeon") then
+		Net:FireClient(player, "Notify", "No podés cambiar de clase en una mazmorra.", "bad")
+		return
+	end
+	d.Class = classId
+	d.SeenIntro = true
+	CombatService.ApplyCharacter(player)
+	DataService.Push(player)
+	Net:FireClient(player, "Notify", "Ahora sos " .. Config.Classes[classId].Name, "good")
+end
+
+handlers.Basic = function(player, look)
+	CombatService.BasicAttack(player, look)
+end
+
+handlers.Ability = function(player, slot, look)
+	if type(slot) ~= "string" then return end
+	CombatService.UseAbility(player, slot, look)
+end
+
+handlers.Dodge = function(player)
+	CombatService.Dodge(player)
+end
+
+handlers.EnterDungeon = function(player, dungeonId, diffId)
+	if type(dungeonId) ~= "string" or type(diffId) ~= "string" then return end
+	DungeonService.Enter(player, dungeonId, diffId)
+end
+
+handlers.LeaveDungeon = function(player)
+	DungeonService.Leave(player)
+end
+
+handlers.Revive = function(player)
+	DungeonService.Revive(player)
+	DataService.Push(player)
+end
+
+handlers.Upgrade = function(player, slot)
+	local d = DataService.Get(player)
+	if not d or not d.Class then return end
+	if slot ~= "Q" and slot ~= "E" and slot ~= "R" and slot ~= "F" then return end
+	local levels = d.AbilityLevels[d.Class]
+	local tier = levels[slot] or 1
+	if tier >= Config.MaxTier then
+		Net:FireClient(player, "Notify", "Ese poder ya está al máximo.", "bad")
+		return
+	end
+	local nextTier = tier + 1
+	local rankReq = Config.TierRankReq[nextTier]
+	if Config.GetRankIndex(d.Exp) < rankReq then
+		Net:FireClient(player, "Notify", "Necesitás rango " .. Config.Ranks[rankReq].Name .. " para esta evolución.", "bad")
+		return
+	end
+	local cost = Config.UpgradeCost[nextTier]
+	if d.Gold < cost.Gold or d.Essence < cost.Essence then
+		Net:FireClient(player, "Notify", "Te falta oro o esencia.", "bad")
+		return
+	end
+	d.Gold = d.Gold - cost.Gold
+	d.Essence = d.Essence - cost.Essence
+	levels[slot] = nextTier
+	local abilityId = Config.Classes[d.Class].Abilities[slot]
+	Net:FireClient(player, "Notify", "¡Evolución! " .. Config.GetAbilityName(abilityId, nextTier), "good")
+	DataService.Push(player)
+end
+
+handlers.BuyEnergy = function(player)
+	local d = DataService.Get(player)
+	if not d then return end
+	DataService.RegenEnergy(player)
+	if d.Energy >= Config.EnergyMax then
+		Net:FireClient(player, "Notify", "Tu energía ya está llena.", "info")
+		return
+	end
+	if d.Gems < Config.GemCosts.EnergyRefill then
+		Net:FireClient(player, "Notify", "No tenés gemas suficientes.", "bad")
+		return
+	end
+	d.Gems = d.Gems - Config.GemCosts.EnergyRefill
+	d.Energy = Config.EnergyMax
+	d.EnergyTs = os.time()
+	Net:FireClient(player, "Notify", "Energía recargada.", "good")
+	DataService.Push(player)
+end
+
+handlers.BuyGems = function(player, index)
+	local product = type(index) == "number" and Config.GemProducts[index]
+	if not product then return end
+	if product.ProductId == 0 then
+		Net:FireClient(player, "Notify", "Configurá el ProductId en Config.GemProducts.", "bad")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, product.ProductId)
+end
+
+handlers.ChooseEnding = function(player, endingId)
+	local d = DataService.Get(player)
+	if not d or d.Ending or not d.Cleared.Ciudadela then return end
+	for _, e in ipairs(Config.Endings) do
+		if e.Id == endingId then
+			d.Ending = endingId
+			Net:FireClient(player, "Notify", "Título obtenido: " .. e.Title, "good")
+			DataService.Push(player)
+			return
+		end
+	end
+end
+
+local lastCall = {}
+Net.OnServerEvent:Connect(function(player, action, ...)
+	if type(action) ~= "string" then return end
+	local h = handlers[action]
+	if not h then return end
+	-- limitador simple: máx ~20 llamadas/seg por acción
+	local t = os.clock()
+	local calls = lastCall[player]
+	if not calls then
+		calls = {}
+		lastCall[player] = calls
+	end
+	if calls[action] and t - calls[action] < 0.05 then return end
+	calls[action] = t
+	local ok, err = pcall(h, player, ...)
+	if not ok then
+		warn("[AbyssSurge] Error en acción " .. action .. ": " .. tostring(err))
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+	lastCall[p] = nil
+end)
+
+---------------------------------------------------------------------
+-- Compras de gemas (Developer Products)
+---------------------------------------------------------------------
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local d = player and DataService.Get(player)
+	if not d then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	for _, p in ipairs(Config.GemProducts) do
+		if p.ProductId == receipt.ProductId then
+			d.Gems = d.Gems + p.Gems
+			DataService.Save(player)
+			DataService.Push(player)
+			Net:FireClient(player, "Notify", "+" .. p.Gems .. " gemas. ¡Gracias!", "good")
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+print("[AbyssSurge] Servidor listo — v" .. Config.Version)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">WorldBuilder</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: WorldBuilder
+-- Construye la Aldea (hub) y las arenas de mazmorra 100% por código.
+
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local Config = require(ReplicatedStorage:WaitForChild("AbyssShared"):WaitForChild("Config"))
+
+local WorldBuilder = {}
+WorldBuilder.Portals = {}  -- dungeonId -> ProximityPrompt
+WorldBuilder.HubSpawn = CFrame.new(0, 4, 25)
+
+local function part(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		if k ~= "Parent" then
+			p[k] = v
+		end
+	end
+	p.Parent = props.Parent
+	return p
+end
+
+local function addLight(p, color, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range or 16
+	l.Brightness = brightness or 2
+	l.Parent = p
+	return l
+end
+
+local function label(adornee, text, color, height, size)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, size or 220, 0, 50)
+	bb.StudsOffset = Vector3.new(0, height or 4, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 120
+	bb.Parent = adornee
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, 0, 1, 0)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextColor3 = color or Color3.new(1, 1, 1)
+	t.TextStrokeTransparency = 0.3
+	t.Font = Enum.Font.GothamBlack
+	t.TextScaled = true
+	t.Parent = bb
+	return bb
+end
+
+function WorldBuilder.SetupLighting()
+	Lighting.ClockTime = 18.6
+	Lighting.Brightness = 1.6
+	Lighting.Ambient = Color3.fromRGB(60, 40, 90)
+	Lighting.OutdoorAmbient = Color3.fromRGB(80, 60, 120)
+	Lighting.FogColor = Color3.fromRGB(40, 20, 70)
+	Lighting.GlobalShadows = true
+	for _, c in ipairs(Lighting:GetChildren()) do
+		if c:IsA("Atmosphere") or c:IsA("BloomEffect") or c:IsA("ColorCorrectionEffect") or c:IsA("Sky") then
+			c:Destroy()
+		end
+	end
+	local atm = Instance.new("Atmosphere")
+	atm.Density = 0.38
+	atm.Offset = 0.1
+	atm.Color = Color3.fromRGB(150, 110, 200)
+	atm.Decay = Color3.fromRGB(70, 30, 110)
+	atm.Glare = 0.2
+	atm.Haze = 1.8
+	atm.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.8
+	bloom.Size = 30
+	bloom.Threshold = 0.9
+	bloom.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Contrast = 0.12
+	cc.Saturation = 0.1
+	cc.TintColor = Color3.fromRGB(235, 225, 255)
+	cc.Parent = Lighting
+end
+
+local function buildTorch(parent, pos, color)
+	part({ Parent = parent, Name = "TorchPole", Size = Vector3.new(0.8, 8, 0.8), Position = pos + Vector3.new(0, 4, 0),
+		Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 45, 30) })
+	local flame = part({ Parent = parent, Name = "Flame", Size = Vector3.new(1.4, 1.4, 1.4), Position = pos + Vector3.new(0, 8.6, 0),
+		Material = Enum.Material.Neon, Color = color, CanCollide = false })
+	addLight(flame, color, 22, 2.5)
+	local fire = Instance.new("Fire")
+	fire.Color = color
+	fire.SecondaryColor = Color3.new(0, 0, 0)
+	fire.Size = 3
+	fire.Heat = 6
+	fire.Parent = flame
+end
+
+local function buildHouse(parent, cf, wallColor, roofColor)
+	local m = Instance.new("Model")
+	m.Name = "Casa"
+	m.Parent = parent
+	part({ Parent = m, Size = Vector3.new(16, 11, 14), CFrame = cf * CFrame.new(0, 5.5, 0),
+		Material = Enum.Material.WoodPlanks, Color = wallColor })
+	part({ Parent = m, Size = Vector3.new(4, 7, 0.4), CFrame = cf * CFrame.new(0, 3.5, 7.1),
+		Material = Enum.Material.Wood, Color = Color3.fromRGB(40, 25, 15) })
+	local win = part({ Parent = m, Size = Vector3.new(3, 3, 0.3), CFrame = cf * CFrame.new(5, 7, 7.1),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 190, 90) })
+	addLight(win, Color3.fromRGB(255, 180, 80), 12, 1)
+	-- techo con dos cuñas
+	local w1 = Instance.new("WedgePart")
+	w1.Anchored = true
+	w1.Size = Vector3.new(17, 6, 8)
+	w1.CFrame = cf * CFrame.new(0, 14, 4)
+	w1.Material = Enum.Material.Slate
+	w1.Color = roofColor
+	w1.Parent = m
+	local w2 = w1:Clone()
+	w2.CFrame = cf * CFrame.new(0, 14, -4) * CFrame.Angles(0, math.pi, 0)
+	w2.Parent = m
+end
+
+local function buildPortal(parent, dungeonId, cf)
+	local d = Config.Dungeons[dungeonId]
+	local m = Instance.new("Model")
+	m.Name = "Portal_" .. dungeonId
+	m.Parent = parent
+	local stone = Color3.fromRGB(45, 40, 55)
+	part({ Parent = m, Name = "Base", Size = Vector3.new(16, 1, 8), CFrame = cf * CFrame.new(0, 0.5, 0), Material = Enum.Material.Slate, Color = stone })
+	part({ Parent = m, Size = Vector3.new(2, 16, 2), CFrame = cf * CFrame.new(-6, 8, 0), Material = Enum.Material.Slate, Color = stone })
+	part({ Parent = m, Size = Vector3.new(2, 16, 2), CFrame = cf * CFrame.new(6, 8, 0), Material = Enum.Material.Slate, Color = stone })
+	part({ Parent = m, Size = Vector3.new(15, 2, 2.4), CFrame = cf * CFrame.new(0, 16, 0), Material = Enum.Material.Slate, Color = stone })
+	local rune = part({ Parent = m, Size = Vector3.new(15.2, 0.4, 2.6), CFrame = cf * CFrame.new(0, 15, 0), Material = Enum.Material.Neon, Color = d.Accent, CanCollide = false })
+	local veil = part({ Parent = m, Name = "Veil", Size = Vector3.new(10, 14, 0.4), CFrame = cf * CFrame.new(0, 8, 0),
+		Material = Enum.Material.Neon, Color = d.Accent, Transparency = 0.35, CanCollide = false })
+	addLight(veil, d.Accent, 26, 3)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(d.Accent)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	pe.Rate = 25
+	pe.Speed = NumberRange.new(1, 3)
+	pe.Lifetime = NumberRange.new(1, 2)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Parent = veil
+	TweenService:Create(veil, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.65 }):Play()
+	TweenService:Create(rune, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.5 }):Play()
+
+	local rankName = Config.Ranks[d.MinRank].Name
+	label(rune, d.Name .. "\n[Rango " .. rankName .. "+]", d.Accent, 4, 260)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Entrar"
+	prompt.ObjectText = d.Name
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = veil
+	WorldBuilder.Portals[dungeonId] = prompt
+	return prompt
+end
+
+-- NPC con forma humana (usa el avatar por defecto; si falla, figura de bloques)
+function WorldBuilder.BuildNPC(parent, name, cf, color, title)
+	local model = nil
+	local ok = pcall(function()
+		local desc = Instance.new("HumanoidDescription")
+		desc.HeadColor = Color3.fromRGB(234, 192, 160)
+		desc.LeftArmColor = color
+		desc.RightArmColor = color
+		desc.TorsoColor = color
+		desc.LeftLegColor = Color3.fromRGB(30, 30, 40)
+		desc.RightLegColor = Color3.fromRGB(30, 30, 40)
+		model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if not ok or not model then
+		model = Instance.new("Model")
+		local root = part({ Parent = model, Name = "HumanoidRootPart", Size = Vector3.new(2, 2, 1), Transparency = 1 })
+		part({ Parent = model, Name = "Torso", Size = Vector3.new(2, 3, 1), CFrame = root.CFrame, Color = color })
+		part({ Parent = model, Name = "Head", Size = Vector3.new(1.4, 1.4, 1.4), CFrame = root.CFrame * CFrame.new(0, 2.2, 0), Color = Color3.fromRGB(234, 192, 160) })
+		local h = Instance.new("Humanoid")
+		h.Parent = model
+		model.PrimaryPart = root
+	end
+	model.Name = name
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	model.Parent = parent
+	model:PivotTo(cf * CFrame.new(0, 3, 0))
+	local head = model:FindFirstChild("Head") or model.PrimaryPart
+	label(head, name .. "\n" .. title, color, 2.5, 200)
+	local aura = part({ Parent = model, Name = "Aura", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 7, 7),
+		CFrame = cf * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = color,
+		Transparency = 0.4, CanCollide = false })
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Hablar"
+	prompt.ObjectText = name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = aura
+	return model, prompt
+end
+
+function WorldBuilder.BuildHub()
+	local old = workspace:FindFirstChild("Aldea")
+	if old then old:Destroy() end
+	local hub = Instance.new("Folder")
+	hub.Name = "Aldea"
+	hub.Parent = workspace
+
+	-- suelo
+	part({ Parent = hub, Name = "Suelo", Size = Vector3.new(520, 4, 520), Position = Vector3.new(0, -2, 0),
+		Material = Enum.Material.Grass, Color = Color3.fromRGB(45, 60, 45) })
+	-- plaza
+	part({ Parent = hub, Name = "Plaza", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 84, 84),
+		CFrame = CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(90, 85, 100) })
+	-- camino a los portales
+	part({ Parent = hub, Name = "Camino", Size = Vector3.new(14, 0.4, 70), Position = Vector3.new(0, 0.2, -70),
+		Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(80, 75, 90) })
+	part({ Parent = hub, Name = "ExplanadaPortales", Size = Vector3.new(190, 0.4, 30), Position = Vector3.new(0, 0.2, -115),
+		Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(70, 65, 80) })
+
+	-- fuente central
+	part({ Parent = hub, Name = "FuenteBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 16, 16),
+		CFrame = CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Marble, Color = Color3.fromRGB(180, 175, 190) })
+	local water = part({ Parent = hub, Name = "FuenteAgua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 13, 13),
+		CFrame = CFrame.new(0, 2.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Color3.fromRGB(110, 40, 220), Transparency = 0.2 })
+	addLight(water, Color3.fromRGB(140, 60, 255), 30, 3)
+	local crystal = part({ Parent = hub, Name = "CristalAbismo", Size = Vector3.new(3, 6, 3), CFrame = CFrame.new(0, 7, 0) * CFrame.Angles(0, 0, math.rad(45)),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(170, 80, 255), CanCollide = false })
+	TweenService:Create(crystal, TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { CFrame = crystal.CFrame * CFrame.Angles(0, math.pi, 0) }):Play()
+
+	-- spawn
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "SpawnAldea"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = CFrame.new(0, 0.5, 25)
+	spawn.Material = Enum.Material.Neon
+	spawn.Color = Color3.fromRGB(90, 40, 160)
+	spawn.Transparency = 0.5
+	spawn.Duration = 0
+	spawn.Neutral = true
+	spawn.Parent = hub
+
+	-- antorchas alrededor de la plaza
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + math.pi / 8
+		buildTorch(hub, Vector3.new(math.cos(a) * 40, 0, math.sin(a) * 40), Color3.fromRGB(255, 140, 50))
+	end
+
+	-- casas (sur, este y oeste)
+	local houseColors = { Color3.fromRGB(110, 80, 60), Color3.fromRGB(90, 70, 60), Color3.fromRGB(120, 95, 70) }
+	local idx = 0
+	for deg = 20, 340, 32 do
+		local a = math.rad(deg + 90) -- arranca desde el sur
+		local pos = Vector3.new(math.cos(a) * 95, 0, math.sin(a) * 95)
+		if pos.Z > -40 then
+			idx = idx + 1
+			local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0))
+			buildHouse(hub, cf * CFrame.Angles(0, math.pi, 0), houseColors[(idx % 3) + 1], Color3.fromRGB(60, 30, 50))
+		end
+	end
+
+	-- árboles muertos alrededor
+	local rng = Random.new(42)
+	for _ = 1, 40 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(140, 240)
+		local base = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		local h = rng:NextNumber(10, 22)
+		part({ Parent = hub, Name = "Tronco", Size = Vector3.new(1.6, h, 1.6), Position = base + Vector3.new(0, h / 2, 0),
+			Material = Enum.Material.Wood, Color = Color3.fromRGB(50, 40, 35) })
+		part({ Parent = hub, Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.new(9, 9, 9), Position = base + Vector3.new(0, h + 2, 0),
+			Material = Enum.Material.Grass, Color = Color3.fromRGB(50, 35, 70) })
+	end
+
+	-- El Abismo en el horizonte (norte)
+	local chasm = part({ Parent = hub, Name = "ElAbismo", Size = Vector3.new(260, 1, 60), Position = Vector3.new(0, 0.1, -205),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(15, 0, 30) })
+	part({ Parent = hub, Name = "BordeAbismo", Size = Vector3.new(262, 0.6, 2), Position = Vector3.new(0, 0.4, -175),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(170, 40, 255), CanCollide = false })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(Color3.fromRGB(150, 50, 255), Color3.fromRGB(20, 0, 40))
+	pe.LightEmission = 0.8
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	pe.Rate = 40
+	pe.Lifetime = NumberRange.new(3, 6)
+	pe.Speed = NumberRange.new(6, 14)
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Parent = chasm
+	-- barrera invisible antes del abismo
+	part({ Parent = hub, Name = "Barrera", Size = Vector3.new(520, 40, 2), Position = Vector3.new(0, 20, -172), Transparency = 1 })
+	part({ Parent = hub, Name = "BarreraS", Size = Vector3.new(520, 40, 2), Position = Vector3.new(0, 20, 258), Transparency = 1 })
+	part({ Parent = hub, Name = "BarreraE", Size = Vector3.new(2, 40, 520), Position = Vector3.new(258, 20, 0), Transparency = 1 })
+	part({ Parent = hub, Name = "BarreraO", Size = Vector3.new(2, 40, 520), Position = Vector3.new(-258, 20, 0), Transparency = 1 })
+
+	-- portales (arco al norte)
+	local xs = { -76, -38, 0, 38, 76 }
+	for i, id in ipairs(Config.DungeonOrder) do
+		local x = xs[i]
+		local z = -118 - math.abs(x) * 0.12
+		buildPortal(hub, id, CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(0, 0, 0)))
+	end
+
+	-- Altar de Evolución (este)
+	local altar = Instance.new("Model")
+	altar.Name = "AltarEvolucion"
+	altar.Parent = hub
+	part({ Parent = altar, Size = Vector3.new(10, 2, 10), Position = Vector3.new(55, 1, 5), Material = Enum.Material.Slate, Color = Color3.fromRGB(40, 35, 50) })
+	part({ Parent = altar, Size = Vector3.new(6, 3, 6), Position = Vector3.new(55, 3.5, 5), Material = Enum.Material.Slate, Color = Color3.fromRGB(55, 45, 70) })
+	local orb = part({ Parent = altar, Name = "Orbe", Shape = Enum.PartType.Ball, Size = Vector3.new(3.5, 3.5, 3.5), Position = Vector3.new(55, 8, 5),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 80, 200), CanCollide = false })
+	addLight(orb, Color3.fromRGB(255, 80, 200), 24, 3)
+	TweenService:Create(orb, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = Vector3.new(55, 9.5, 5) }):Play()
+	label(orb, "Altar de Evolución", Color3.fromRGB(255, 120, 220), 3.5, 240)
+	local altarPrompt = Instance.new("ProximityPrompt")
+	altarPrompt.ActionText = "Evolucionar poderes"
+	altarPrompt.ObjectText = "Altar"
+	altarPrompt.MaxActivationDistance = 14
+	altarPrompt.RequiresLineOfSight = false
+	altarPrompt.Parent = orb
+	WorldBuilder.AltarPrompt = altarPrompt
+
+	-- Tienda (oeste)
+	local shop = Instance.new("Model")
+	shop.Name = "Tienda"
+	shop.Parent = hub
+	part({ Parent = shop, Size = Vector3.new(12, 4, 6), Position = Vector3.new(-55, 2, 5), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(100, 70, 50) })
+	part({ Parent = shop, Size = Vector3.new(0.6, 10, 0.6), Position = Vector3.new(-60.5, 5, 7.5), Material = Enum.Material.Wood, Color = Color3.fromRGB(60, 40, 30) })
+	part({ Parent = shop, Size = Vector3.new(0.6, 10, 0.6), Position = Vector3.new(-49.5, 5, 7.5), Material = Enum.Material.Wood, Color = Color3.fromRGB(60, 40, 30) })
+	local awning = part({ Parent = shop, Size = Vector3.new(14, 0.6, 8), Position = Vector3.new(-55, 10, 5), Material = Enum.Material.Fabric, Color = Color3.fromRGB(120, 40, 160) })
+	local gem = part({ Parent = shop, Name = "Gema", Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2, 2), Position = Vector3.new(-55, 5.5, 5),
+		Material = Enum.Material.Neon, Color = Color3.fromRGB(0, 220, 255), CanCollide = false })
+	addLight(gem, Color3.fromRGB(0, 220, 255), 16, 2)
+	label(awning, "Tienda de Gemas", Color3.fromRGB(0, 220, 255), 3, 220)
+	local shopPrompt = Instance.new("ProximityPrompt")
+	shopPrompt.ActionText = "Abrir tienda"
+	shopPrompt.ObjectText = "Tienda"
+	shopPrompt.MaxActivationDistance = 12
+	shopPrompt.RequiresLineOfSight = false
+	shopPrompt.Parent = gem
+	WorldBuilder.ShopPrompt = shopPrompt
+
+	-- NPCs
+	local _, lyraPrompt = WorldBuilder.BuildNPC(hub, "Lyra", CFrame.lookAt(Vector3.new(-18, 0, 12), Vector3.new(0, 0, 25)), Color3.fromRGB(80, 170, 255), "La Mentora (Rango C)")
+	local _, kaelPrompt = WorldBuilder.BuildNPC(hub, "Kael", CFrame.lookAt(Vector3.new(22, 0, -38), Vector3.new(0, 0, 0)), Color3.fromRGB(220, 40, 60), "Cazador Despierto")
+	WorldBuilder.LyraPrompt = lyraPrompt
+	WorldBuilder.KaelPrompt = kaelPrompt
+
+	-- Interactuar con T (Q/E/R/F quedan libres para los poderes)
+	for _, d in ipairs(hub:GetDescendants()) do
+		if d:IsA("ProximityPrompt") then
+			d.KeyboardKeyCode = Enum.KeyCode.T
+		end
+	end
+
+	return hub
+end
+
+---------------------------------------------------------------------
+-- ARENAS DE MAZMORRA
+---------------------------------------------------------------------
+local SIZE = 140
+
+function WorldBuilder.BuildArena(slot, dungeonId)
+	local d = Config.Dungeons[dungeonId]
+	local origin = Vector3.new(4000 + slot * 600, 0, 0)
+	local m = Instance.new("Model")
+	m.Name = "Mazmorra_" .. dungeonId .. "_" .. slot
+
+	part({ Parent = m, Name = "Piso", Size = Vector3.new(SIZE, 4, SIZE), Position = origin + Vector3.new(0, -2, 0),
+		Material = Enum.Material.Slate, Color = d.Floor })
+	-- muros
+	local wallColor = d.Floor:Lerp(Color3.new(0, 0, 0), 0.4)
+	local half = SIZE / 2
+	part({ Parent = m, Size = Vector3.new(SIZE, 30, 4), Position = origin + Vector3.new(0, 15, -half), Material = Enum.Material.Rock, Color = wallColor })
+	part({ Parent = m, Size = Vector3.new(SIZE, 30, 4), Position = origin + Vector3.new(0, 15, half), Material = Enum.Material.Rock, Color = wallColor })
+	part({ Parent = m, Size = Vector3.new(4, 30, SIZE), Position = origin + Vector3.new(-half, 15, 0), Material = Enum.Material.Rock, Color = wallColor })
+	part({ Parent = m, Size = Vector3.new(4, 30, SIZE), Position = origin + Vector3.new(half, 15, 0), Material = Enum.Material.Rock, Color = wallColor })
+	part({ Parent = m, Name = "Techo", Size = Vector3.new(SIZE, 2, SIZE), Position = origin + Vector3.new(0, 31, 0), Material = Enum.Material.Rock, Color = wallColor, Transparency = 0.6 })
+
+	-- runas en el piso
+	local ring = part({ Parent = m, Name = "Runa", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 40, 40),
+		CFrame = CFrame.new(origin + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = d.Accent, Transparency = 0.75, CanCollide = false })
+	addLight(ring, d.Accent, 40, 1.5)
+
+	-- pilares con braseros
+	for _, off in ipairs({ Vector3.new(-40, 0, -40), Vector3.new(40, 0, -40), Vector3.new(-40, 0, 40), Vector3.new(40, 0, 40) }) do
+		part({ Parent = m, Size = Vector3.new(5, 22, 5), Position = origin + off + Vector3.new(0, 11, 0), Material = Enum.Material.Rock, Color = wallColor })
+		local flame = part({ Parent = m, Size = Vector3.new(3, 1.5, 3), Position = origin + off + Vector3.new(0, 22.8, 0), Material = Enum.Material.Neon, Color = d.Accent, CanCollide = false })
+		addLight(flame, d.Accent, 40, 3)
+		local f = Instance.new("Fire")
+		f.Color = d.Accent
+		f.SecondaryColor = Color3.new(0, 0, 0)
+		f.Size = 5
+		f.Parent = flame
+	end
+
+	m.Parent = workspace
+	return {
+		Model = m,
+		Origin = origin,
+		SpawnCFrame = CFrame.new(origin + Vector3.new(0, 4, half - 14), origin + Vector3.new(0, 4, 0)),
+		Half = half - 10,
+	}
+end
+
+return WorldBuilder
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX00000012"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool></Properties><Item class="StarterPlayerScripts" referent="RBX0000000F"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000C"><Properties><string name="Name">ClientMain</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Cliente
+-- HUD, menús, controles (PC + móvil), cámara isométrica y efectos.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local StarterGui = game:GetService("StarterGui")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local camera = workspace.CurrentCamera
+
+local Shared = ReplicatedStorage:WaitForChild("AbyssShared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = Shared:WaitForChild("Net")
+
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local C = UIKit.Colors
+
+local State = nil
+local inDungeon = false
+local cooldownEnds = {}
+local cooldownDur = {}
+local isoCamera = true
+local isoZoom = 1
+local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+local SPEAKER_COLORS = {
+	Lyra = Color3.fromRGB(90, 180, 255),
+	Kael = Color3.fromRGB(255, 70, 90),
+	Vex = Color3.fromRGB(190, 110, 255),
+	Vor = Color3.fromRGB(255, 30, 50),
+}
+
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+end)
+
+---------------------------------------------------------------------
+-- ScreenGui raíz
+---------------------------------------------------------------------
+local screen = UIKit.new("ScreenGui", {
+	Name = "AbyssUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+
+local function fmt(n)
+	n = math.floor(n or 0)
+	if n >= 1000000 then return string.format("%.1fM", n / 1000000) end
+	if n >= 10000 then return string.format("%.1fk", n / 1000) end
+	return tostring(n)
+end
+
+---------------------------------------------------------------------
+-- HUD: rango, clase, EXP, vida
+---------------------------------------------------------------------
+local statusPanel = UIKit.panel({ Parent = screen, Size = UDim2.new(0, 310, 0, 104), Position = UDim2.new(0, 12, 0, 12), Name = "Status" })
+UIKit.gradient(statusPanel, Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 150, 210), 90)
+local rankBox = UIKit.new("Frame", { Parent = statusPanel, Size = UDim2.new(0, 78, 0, 78), Position = UDim2.new(0, 12, 0, 13),
+	BackgroundColor3 = C.Panel2, BorderSizePixel = 0 })
+UIKit.corner(rankBox, 12)
+local rankStroke = UIKit.stroke(rankBox, C.Muted, 3, 0)
+local rankLabel = UIKit.label({ Parent = rankBox, Text = "E", Size = UDim2.new(1, 0, 0.75, 0), Font = Enum.Font.GothamBlack,
+	Scaled = true, XAlign = Enum.TextXAlignment.Center, Stroke = true })
+UIKit.label({ Parent = rankBox, Text = "RANGO", Size = UDim2.new(1, 0, 0.25, 0), Position = UDim2.new(0, 0, 0.75, 0),
+	TextSize = 11, XAlign = Enum.TextXAlignment.Center, Color = C.Muted })
+local classLabel = UIKit.label({ Parent = statusPanel, Text = "Sin clase", Size = UDim2.new(1, -110, 0, 22), Position = UDim2.new(0, 100, 0, 10),
+	TextSize = 18, Font = Enum.Font.GothamBlack })
+local _, hpFill, hpText = UIKit.bar({ Parent = statusPanel, Size = UDim2.new(1, -112, 0, 20), Position = UDim2.new(0, 100, 0, 40), Color = Color3.fromRGB(230, 50, 80) })
+local _, expFill, expText = UIKit.bar({ Parent = statusPanel, Size = UDim2.new(1, -112, 0, 16), Position = UDim2.new(0, 100, 0, 68), Color = C.Accent, TextSize = 11 })
+
+---------------------------------------------------------------------
+-- HUD: monedas
+---------------------------------------------------------------------
+local currencyPanel = UIKit.panel({ Parent = screen, Size = UDim2.new(0, 470, 0, 44), Position = UDim2.new(1, -12, 0, 12),
+	AnchorPoint = Vector2.new(1, 0), Name = "Currencies" })
+UIKit.new("UIListLayout", { Parent = currencyPanel, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+	VerticalAlignment = Enum.VerticalAlignment.Center, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
+local function currency(order, icon, color)
+	local f = UIKit.new("Frame", { Parent = currencyPanel, Size = UDim2.new(0, 104, 0, 32), BackgroundColor3 = C.Bg, BorderSizePixel = 0, LayoutOrder = order })
+	UIKit.corner(f, 8)
+	UIKit.label({ Parent = f, Text = icon, Size = UDim2.new(0, 30, 1, 0), Position = UDim2.new(0, 4, 0, 0), Color = color,
+		TextSize = 18, Font = Enum.Font.GothamBlack, XAlign = Enum.TextXAlignment.Center })
+	return UIKit.label({ Parent = f, Text = "0", Size = UDim2.new(1, -36, 1, 0), Position = UDim2.new(0, 34, 0, 0), Color = color, TextSize = 16 })
+end
+local goldLabel = currency(1, "●", C.Gold)
+local essenceLabel = currency(2, "◆", C.Essence)
+local gemLabel = currency(3, "♦", C.Gem)
+local energyLabel = currency(4, "⚡", C.Energy)
+energyLabel.Size = UDim2.new(1, -60, 1, 0)
+local energyPlus = UIKit.button({ Parent = energyLabel.Parent, Text = "+", Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -28, 0.5, 0),
+	AnchorPoint = Vector2.new(0, 0.5), Color = C.Good, TextSize = 18, Stroke = false })
+
+---------------------------------------------------------------------
+-- HUD: info de mazmorra + barra de jefe
+---------------------------------------------------------------------
+local dungeonBar = UIKit.panel({ Parent = screen, Size = UDim2.new(0, 380, 0, 40), Position = UDim2.new(0.5, 0, 0, 12),
+	AnchorPoint = Vector2.new(0.5, 0), Visible = false, Name = "DungeonInfo" })
+local dungeonLabel = UIKit.label({ Parent = dungeonBar, Text = "", Size = UDim2.new(1, -20, 1, 0), Position = UDim2.new(0, 10, 0, 0),
+	TextSize = 17, XAlign = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBlack })
+
+local bossFrame = UIKit.new("Frame", { Parent = screen, Size = UDim2.new(0.5, 0, 0, 52), Position = UDim2.new(0.5, 0, 0, 60),
+	AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Visible = false })
+local bossName = UIKit.label({ Parent = bossFrame, Text = "", Size = UDim2.new(1, 0, 0, 22), TextSize = 20, Font = Enum.Font.GothamBlack,
+	XAlign = Enum.TextXAlignment.Center, Color = Color3.fromRGB(255, 90, 110), Stroke = true })
+local _, bossFill, bossText = UIKit.bar({ Parent = bossFrame, Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 26), Color = Color3.fromRGB(200, 20, 60) })
+
+---------------------------------------------------------------------
+-- Notificaciones y susurros de Vex
+---------------------------------------------------------------------
+local toast = UIKit.label({ Parent = screen, Text = "", Size = UDim2.new(0.6, 0, 0, 40), Position = UDim2.new(0.5, 0, 0.2, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5), TextSize = 26, Font = Enum.Font.GothamBlack, XAlign = Enum.TextXAlignment.Center, Stroke = true })
+toast.TextTransparency = 1
+toast.TextStrokeTransparency = 1
+local toastToken = 0
+local KIND_COLORS = { good = C.Good, bad = C.Bad, info = C.Text, floor = C.Accent2, boss = Color3.fromRGB(255, 60, 60) }
+
+local function notify(text, kind)
+	toastToken = toastToken + 1
+	local my = toastToken
+	toast.Text = text
+	toast.TextColor3 = KIND_COLORS[kind] or C.Text
+	toast.TextTransparency = 0
+	toast.TextStrokeTransparency = 0.4
+	toast.TextSize = (kind == "boss" or kind == "floor") and 38 or 26
+	task.delay(2.6, function()
+		if my == toastToken then
+			TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+
+local vexLabel = UIKit.label({ Parent = screen, Text = "", Size = UDim2.new(0.7, 0, 0, 60), Position = UDim2.new(0.5, 0, 0.36, 0),
+	AnchorPoint = Vector2.new(0.5, 0.5), TextSize = 26, Font = Enum.Font.Fantasy, XAlign = Enum.TextXAlignment.Center,
+	Color = SPEAKER_COLORS.Vex, Stroke = true, Wrapped = true })
+vexLabel.TextTransparency = 1
+vexLabel.TextStrokeTransparency = 1
+
+local function vexWhisper(text)
+	vexLabel.Text = "Vex: «" .. text .. "»"
+	vexLabel.TextTransparency = 1
+	TweenService:Create(vexLabel, TweenInfo.new(1), { TextTransparency = 0, TextStrokeTransparency = 0.5 }):Play()
+	task.delay(5, function()
+		TweenService:Create(vexLabel, TweenInfo.new(1.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end)
+end
+
+---------------------------------------------------------------------
+-- Diálogos
+---------------------------------------------------------------------
+local dialogueQueue = {}
+local onDialogueDone = nil
+local dialogueBox = UIKit.panel({ Parent = screen, Size = UDim2.new(0.56, 0, 0, 120), Position = UDim2.new(0.5, 0, 1, -24),
+	AnchorPoint = Vector2.new(0.5, 1), Visible = false, Name = "Dialogue", ZIndex = 15 })
+UIKit.new("UISizeConstraint", { Parent = dialogueBox, MinSize = Vector2.new(320, 120), MaxSize = Vector2.new(820, 160) })
+local speakerLabel = UIKit.label({ Parent = dialogueBox, Text = "", Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 14, 0, 8),
+	TextSize = 20, Font = Enum.Font.GothamBlack })
+local lineLabel = UIKit.label({ Parent = dialogueBox, Text = "", Size = UDim2.new(1, -28, 1, -60), Position = UDim2.new(0, 14, 0, 36),
+	TextSize = 18, Font = Enum.Font.Gotham, Wrapped = true, YAlign = Enum.TextYAlignment.Top })
+UIKit.label({ Parent = dialogueBox, Text = "Tocá para continuar ▶", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.new(0, 10, 1, -22),
+	TextSize = 13, Color = C.Muted, XAlign = Enum.TextXAlignment.Right })
+local dialogueClick = UIKit.new("TextButton", { Parent = dialogueBox, Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", ZIndex = 16 })
+
+local function showNextLine()
+	local entry = table.remove(dialogueQueue, 1)
+	if not entry then
+		dialogueBox.Visible = false
+		if onDialogueDone then
+			local cb = onDialogueDone
+			onDialogueDone = nil
+			cb()
+		end
+		return
+	end
+	dialogueBox.Visible = true
+	speakerLabel.Text = entry.Speaker
+	speakerLabel.TextColor3 = SPEAKER_COLORS[entry.Speaker] or C.Text
+	-- efecto máquina de escribir
+	lineLabel.Text = entry.Text
+	lineLabel.MaxVisibleGraphemes = 0
+	local total = utf8.len(entry.Text) or #entry.Text
+	task.spawn(function()
+		for i = 1, total do
+			if lineLabel.Text ~= entry.Text then return end
+			lineLabel.MaxVisibleGraphemes = i
+			task.wait(0.018)
+		end
+		lineLabel.MaxVisibleGraphemes = -1
+	end)
+end
+
+dialogueClick.MouseButton1Click:Connect(function()
+	if lineLabel.MaxVisibleGraphemes ~= -1 then
+		lineLabel.MaxVisibleGraphemes = -1
+		return
+	end
+	showNextLine()
+end)
+
+local function queueDialogue(entries, done)
+	for _, e in ipairs(entries) do
+		table.insert(dialogueQueue, e)
+	end
+	if done then
+		onDialogueDone = done
+	end
+	if not dialogueBox.Visible then
+		showNextLine()
+	end
+end
+
+---------------------------------------------------------------------
+-- Botones de combate (PC y móvil)
+---------------------------------------------------------------------
+local combatFrame = UIKit.new("Frame", { Parent = screen, Size = UDim2.new(0, 380, 0, 240), Position = UDim2.new(1, -12, 1, isTouch and -120 or -12),
+	AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Name = "Combat" })
+
+local function cooldownOverlay(btn)
+	local ov = UIKit.new("Frame", { Parent = btn, Size = UDim2.new(1, 0, 0, 0), Position = UDim2.new(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3, Name = "CD" })
+	UIKit.corner(ov, 10)
+	local t = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, 0, 1, 0), TextSize = 22, Font = Enum.Font.GothamBlack,
+		XAlign = Enum.TextXAlignment.Center, Stroke = true, ZIndex = 4, Name = "CDText" })
+	return ov, t
+end
+
+local attackBtn = UIKit.button({ Parent = combatFrame, Text = "ATACAR", Size = UDim2.new(0, 104, 0, 104), Position = UDim2.new(1, 0, 1, 0),
+	AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(120, 30, 200), TextSize = 18, Radius = 52 })
+local attackOv, attackCdText = cooldownOverlay(attackBtn)
+local dodgeBtn = UIKit.button({ Parent = combatFrame, Text = "ESQUIVAR\n[Shift]", Size = UDim2.new(0, 74, 0, 74), Position = UDim2.new(1, -116, 1, 0),
+	AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(0, 150, 170), TextSize = 12, Radius = 37 })
+local dodgeOv, dodgeCdText = cooldownOverlay(dodgeBtn)
+
+local abilityButtons = {}
+local SLOTS = { "Q", "E", "R", "F" }
+for i, slot in ipairs(SLOTS) do
+	local btn = UIKit.button({ Parent = combatFrame, Text = "", Size = UDim2.new(0, 80, 0, 80),
+		Position = UDim2.new(1, -(i - 1) * 88, 1, -116), AnchorPoint = Vector2.new(1, 1), Color = C.Panel2 })
+	local key = UIKit.label({ Parent = btn, Text = slot, Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(0, 4, 0, 2), TextSize = 16,
+		Font = Enum.Font.GothamBlack, Color = C.Gold, Stroke = true, ZIndex = 2 })
+	local nameL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, -8, 0, 34), Position = UDim2.new(0, 4, 0.5, -10),
+		TextSize = 11, Wrapped = true, XAlign = Enum.TextXAlignment.Center, Stroke = true, ZIndex = 2 })
+	local tierL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -16), TextSize = 12,
+		XAlign = Enum.TextXAlignment.Center, Color = C.Gold, ZIndex = 2 })
+	local ov, cdt = cooldownOverlay(btn)
+	abilityButtons[slot] = { Button = btn, Key = key, Name = nameL, Tier = tierL, Overlay = ov, CDText = cdt }
+end
+
+---------------------------------------------------------------------
+-- Menú lateral
+---------------------------------------------------------------------
+local sideMenu = UIKit.new("Frame", { Parent = screen, Size = UDim2.new(0, 120, 0, 190), Position = UDim2.new(0, 12, 0.32, 0),
+	BackgroundTransparency = 1, Name = "SideMenu" })
+UIKit.new("UIListLayout", { Parent = sideMenu, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+local classBtn = UIKit.button({ Parent = sideMenu, Text = "Clase", Size = UDim2.new(1, 0, 0, 40), Color = C.Panel2 })
+classBtn.LayoutOrder = 1
+local camBtn = UIKit.button({ Parent = sideMenu, Text = "Cámara: Iso", Size = UDim2.new(1, 0, 0, 40), Color = C.Panel2, TextSize = 14 })
+camBtn.LayoutOrder = 2
+local helpBtn = UIKit.button({ Parent = sideMenu, Text = "Controles", Size = UDim2.new(1, 0, 0, 40), Color = C.Panel2, TextSize = 14 })
+helpBtn.LayoutOrder = 3
+local leaveBtn = UIKit.button({ Parent = sideMenu, Text = "Abandonar", Size = UDim2.new(1, 0, 0, 40), Color = C.Bad, TextSize = 14 })
+leaveBtn.LayoutOrder = 4
+leaveBtn.Visible = false
+
+---------------------------------------------------------------------
+-- MODAL: selección de clase
+---------------------------------------------------------------------
+local classModal, classContent = UIKit.modal(screen, "Elegí tu clase de Cazador", 860, 470)
+local classGrid = UIKit.new("Frame", { Parent = classContent, Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1 })
+UIKit.new("UIGridLayout", { Parent = classGrid, CellSize = UDim2.new(0.25, -9, 1, 0), CellPadding = UDim2.new(0, 12, 0, 0),
+	SortOrder = Enum.SortOrder.LayoutOrder })
+for i, classId in ipairs(Config.ClassOrder) do
+	local cls = Config.Classes[classId]
+	local card = UIKit.new("Frame", { Parent = classGrid, BackgroundColor3 = C.Bg, BorderSizePixel = 0, LayoutOrder = i })
+	UIKit.corner(card, 12)
+	UIKit.stroke(card, cls.Color, 2.5, 0.1)
+	UIKit.gradient(card, Color3.fromRGB(255, 255, 255), cls.Color:Lerp(Color3.new(1, 1, 1), 0.3), 0)
+	UIKit.padding(card, 10)
+	UIKit.label({ Parent = card, Text = cls.Name, Size = UDim2.new(1, 0, 0, 28), TextSize = 20, Font = Enum.Font.GothamBlack,
+		Color = cls.Color:Lerp(Color3.new(1, 1, 1), 0.35), Scaled = true })
+	UIKit.label({ Parent = card, Text = cls.Desc, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 32), TextSize = 13,
+		Wrapped = true, Font = Enum.Font.Gotham, Color = C.Muted, YAlign = Enum.TextYAlignment.Top })
+	local statsText = string.format("HP  %d\nATK %d\nDEF %d\nVEL %d", cls.HP, cls.ATK, cls.DEF, cls.VEL)
+	UIKit.label({ Parent = card, Text = statsText, Size = UDim2.new(1, 0, 0, 84), Position = UDim2.new(0, 0, 0, 78), TextSize = 16,
+		Font = Enum.Font.Code, YAlign = Enum.TextYAlignment.Top })
+	local abil = {}
+	for _, slot in ipairs(SLOTS) do
+		table.insert(abil, slot .. ": " .. Config.GetAbilityName(cls.Abilities[slot], 1))
+	end
+	UIKit.label({ Parent = card, Text = table.concat(abil, "\n"), Size = UDim2.new(1, 0, 0, 96), Position = UDim2.new(0, 0, 0, 166),
+		TextSize = 13, Wrapped = true, Font = Enum.Font.GothamMedium, YAlign = Enum.TextYAlignment.Top })
+	local choose = UIKit.button({ Parent = card, Text = "ELEGIR", Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 1, -42),
+		Color = cls.Color, TextSize = 18 })
+	choose.MouseButton1Click:Connect(function()
+		Net:FireServer("ChooseClass", classId)
+		classModal.Visible = false
+	end)
+end
+
+---------------------------------------------------------------------
+-- MODAL: mazmorra
+---------------------------------------------------------------------
+local dungeonModal, dungeonContent, dungeonTitle = UIKit.modal(screen, "Mazmorra", 560, 420)
+local selectedDiff = "Normal"
+local currentDungeon = nil
+
+local function renderDungeon()
+	UIKit.clear(dungeonContent)
+	local id = currentDungeon
+	local d = Config.Dungeons[id]
+	if not d or not State then return end
+	dungeonTitle.Text = d.Name
+	local req = Config.Ranks[d.MinRank]
+	local ok = State.RankIndex >= d.MinRank
+	UIKit.label({ Parent = dungeonContent, Text = d.Act .. "  •  3 pisos + 1 jefe  •  Jefe: " .. Config.Enemies[d.Boss].Name,
+		Size = UDim2.new(1, 0, 0, 22), TextSize = 15, Color = d.Accent })
+	UIKit.label({ Parent = dungeonContent, Text = "Requisito: Rango " .. req.Name .. (ok and "  ✓" or "  ✗ (bloqueado)"),
+		Position = UDim2.new(0, 0, 0, 28), Size = UDim2.new(1, 0, 0, 22), TextSize = 15, Color = ok and C.Good or C.Bad })
+	local first = State.Cleared and State.Cleared[id]
+	UIKit.label({ Parent = dungeonContent, Text = string.format("Recompensa base: %d EXP  •  %d oro  •  %d esencia%s",
+		d.Exp, d.Gold, d.Essence, first and "" or "  (+50% primera vez)"), Position = UDim2.new(0, 0, 0, 54),
+		Size = UDim2.new(1, 0, 0, 22), TextSize = 14, Color = C.Muted, Wrapped = true })
+
+	UIKit.label({ Parent = dungeonContent, Text = "Dificultad", Position = UDim2.new(0, 0, 0, 92), Size = UDim2.new(1, 0, 0, 22), TextSize = 16 })
+	for i, diff in ipairs(Config.Difficulties) do
+		local sel = selectedDiff == diff.Id
+		local b = UIKit.button({ Parent = dungeonContent, Text = diff.Name .. "\nx" .. diff.Reward .. " premios",
+			Size = UDim2.new(0.31, 0, 0, 58), Position = UDim2.new((i - 1) * 0.345, 0, 0, 120),
+			Color = sel and diff.Color or C.Panel2, TextSize = 15 })
+		b.MouseButton1Click:Connect(function()
+			selectedDiff = diff.Id
+			renderDungeon()
+		end)
+	end
+	UIKit.label({ Parent = dungeonContent, Text = "Costo: " .. Config.EnergyCost .. " ⚡   (tenés " .. State.Energy .. ")",
+		Position = UDim2.new(0, 0, 0, 196), Size = UDim2.new(1, 0, 0, 22), TextSize = 16, Color = C.Energy })
+	UIKit.label({ Parent = dungeonContent, Text = "Tip: los jefes marcan un círculo rojo antes de golpear. ¡Esquivá con Shift!",
+		Position = UDim2.new(0, 0, 0, 222), Size = UDim2.new(1, 0, 0, 40), TextSize = 13, Color = C.Muted, Wrapped = true })
+	local enter = UIKit.button({ Parent = dungeonContent, Text = ok and "ENTRAR" or "BLOQUEADO", Size = UDim2.new(1, 0, 0, 54),
+		Position = UDim2.new(0, 0, 1, -56), Color = ok and C.Accent or Color3.fromRGB(70, 60, 80), TextSize = 22 })
+	enter.MouseButton1Click:Connect(function()
+		if not ok then return end
+		Net:FireServer("EnterDungeon", id, selectedDiff)
+		dungeonModal.Visible = false
+	end)
+end
+
+---------------------------------------------------------------------
+-- MODAL: altar de evolución
+---------------------------------------------------------------------
+local altarModal, altarContent = UIKit.modal(screen, "Altar de Evolución", 640, 460)
+
+local function renderAltar()
+	UIKit.clear(altarContent)
+	if not State or not State.Class then
+		UIKit.label({ Parent = altarContent, Text = "Elegí una clase primero.", TextSize = 18 })
+		return
+	end
+	local cls = Config.Classes[State.Class]
+	UIKit.label({ Parent = altarContent, Text = string.format("Tenés  ● %s oro   ◆ %s esencia", fmt(State.Gold), fmt(State.Essence)),
+		Size = UDim2.new(1, 0, 0, 22), TextSize = 16, Color = C.Gold })
+	for i, slot in ipairs(SLOTS) do
+		local abilityId = cls.Abilities[slot]
+		local a = Config.Abilities[abilityId]
+		local tier = State.AbilityLevels[slot] or 1
+		local row = UIKit.new("Frame", { Parent = altarContent, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.new(0, 0, 0, 30 + (i - 1) * 88),
+			BackgroundColor3 = C.Bg, BorderSizePixel = 0 })
+		UIKit.corner(row, 10)
+		UIKit.stroke(row, a.Color, 1.5, 0.3)
+		UIKit.label({ Parent = row, Text = "[" .. slot .. "] " .. Config.GetAbilityName(abilityId, tier) .. "  " .. string.rep("★", tier) .. string.rep("☆", Config.MaxTier - tier),
+			Size = UDim2.new(0.68, 0, 0, 26), Position = UDim2.new(0, 10, 0, 6), TextSize = 17, Font = Enum.Font.GothamBlack, Color = a.Color:Lerp(Color3.new(1, 1, 1), 0.4) })
+		local info
+		if tier >= Config.MaxTier then
+			info = "Evolución máxima alcanzada."
+		else
+			local nt = tier + 1
+			local cost = Config.UpgradeCost[nt]
+			info = string.format("→ %s  |  ● %d  ◆ %d  |  Rango %s+", Config.GetAbilityName(abilityId, nt), cost.Gold, cost.Essence,
+				Config.Ranks[Config.TierRankReq[nt]].Name)
+		end
+		UIKit.label({ Parent = row, Text = info, Size = UDim2.new(0.68, 0, 0, 40), Position = UDim2.new(0, 10, 0, 34), TextSize = 13,
+			Wrapped = true, Color = C.Muted, YAlign = Enum.TextYAlignment.Top })
+		if tier < Config.MaxTier then
+			local b = UIKit.button({ Parent = row, Text = "EVOLUCIONAR", Size = UDim2.new(0.28, 0, 0, 50), Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5), Color = a.Color, TextSize = 14 })
+			b.MouseButton1Click:Connect(function()
+				Net:FireServer("Upgrade", slot)
+			end)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- MODAL: tienda
+---------------------------------------------------------------------
+local shopModal, shopContent = UIKit.modal(screen, "Tienda de Gemas", 560, 400)
+
+local function renderShop()
+	UIKit.clear(shopContent)
+	UIKit.label({ Parent = shopContent, Text = "Sin pay-to-win: las gemas solo sirven para energía, revivir y cosméticos.",
+		Size = UDim2.new(1, 0, 0, 36), TextSize = 14, Color = C.Muted, Wrapped = true })
+	for i, p in ipairs(Config.GemProducts) do
+		local b = UIKit.button({ Parent = shopContent, Text = "♦ " .. p.Label .. (p.ProductId == 0 and "\n(configurar ID)" or ""),
+			Size = UDim2.new(0.31, 0, 0, 90), Position = UDim2.new((i - 1) * 0.345, 0, 0, 46), Color = Color3.fromRGB(0, 120, 160), TextSize = 16 })
+		b.MouseButton1Click:Connect(function()
+			Net:FireServer("BuyGems", i)
+		end)
+	end
+	local gems = State and State.Gems or 0
+	UIKit.label({ Parent = shopContent, Text = "Tus gemas: ♦ " .. fmt(gems), Position = UDim2.new(0, 0, 0, 150), Size = UDim2.new(1, 0, 0, 24),
+		TextSize = 18, Color = C.Gem })
+	local refill = UIKit.button({ Parent = shopContent, Text = "Recargar energía completa  —  ♦ " .. Config.GemCosts.EnergyRefill,
+		Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 186), Color = C.Good, TextColor = Color3.fromRGB(10, 30, 10), TextSize = 17 })
+	refill.MouseButton1Click:Connect(function()
+		Net:FireServer("BuyEnergy")
+	end)
+	UIKit.label({ Parent = shopContent, Text = "Revivir en mazmorra: ♦ " .. Config.GemCosts.Revive .. "   •   Skins y Battle Pass: próximamente",
+		Position = UDim2.new(0, 0, 0, 250), Size = UDim2.new(1, 0, 0, 40), TextSize = 14, Color = C.Muted, Wrapped = true })
+end
+
+---------------------------------------------------------------------
+-- MODAL: muerte, resultado, final, controles
+---------------------------------------------------------------------
+local deathModal, deathContent = UIKit.modal(screen, "Caíste en la mazmorra", 460, 280)
+local resultModal, resultContent, resultTitle = UIKit.modal(screen, "Resultado", 480, 340)
+local endingModal, endingContent = UIKit.modal(screen, "Acto VI — Nuevo Orden", 760, 380)
+local helpModal, helpContent = UIKit.modal(screen, "Controles", 520, 380)
+UIKit.label({ Parent = helpContent, Size = UDim2.new(1, 0, 1, 0), TextSize = 17, Wrapped = true, YAlign = Enum.TextYAlignment.Top,
+	Font = Enum.Font.GothamMedium, Text = "PC\n• WASD: moverte   • Click: atacar (apunta al mouse)\n• Q / E / R / F: poderes\n• Shift o C: esquivar (invulnerable un instante)\n• T: interactuar (portales, NPCs, altar)\n• Rueda del mouse: zoom de cámara\n\nMÓVIL\n• Joystick para moverte y botones en pantalla.\n• Los ataques apuntan solos al enemigo más cercano." })
+
+local endingShown = false
+local function openEnding()
+	if endingShown then return end
+	endingShown = true
+	UIKit.clear(endingContent)
+	UIKit.label({ Parent = endingContent, Text = "Vor cayó. Kael está libre. El Abismo espera tu decisión...", Size = UDim2.new(1, 0, 0, 26),
+		TextSize = 17, Color = C.Muted })
+	for i, e in ipairs(Config.Endings) do
+		local card = UIKit.button({ Parent = endingContent, Text = e.Name .. "\n\n" .. e.Desc .. "\n\nTítulo: " .. e.Title,
+			Size = UDim2.new(0.31, 0, 1, -50), Position = UDim2.new((i - 1) * 0.345, 0, 0, 40), Color = C.Panel2, TextSize = 15 })
+		card.MouseButton1Click:Connect(function()
+			Net:FireServer("ChooseEnding", e.Id)
+			endingModal.Visible = false
+		end)
+	end
+	endingModal.Visible = true
+end
+
+---------------------------------------------------------------------
+-- Actualización del HUD
+---------------------------------------------------------------------
+local function refreshHUD()
+	if not State then return end
+	local rank = Config.Ranks[State.RankIndex]
+	rankLabel.Text = rank.Name
+	rankLabel.TextColor3 = rank.Color:Lerp(Color3.new(1, 1, 1), 0.2)
+	rankStroke.Color = rank.Color
+	if State.Class then
+		local cls = Config.Classes[State.Class]
+		classLabel.Text = cls.Name
+		classLabel.TextColor3 = cls.Color:Lerp(Color3.new(1, 1, 1), 0.35)
+	else
+		classLabel.Text = "Sin clase"
+	end
+	if State.NextExp then
+		local prev = rank.Exp
+		UIKit.setBar(expFill, (State.Exp - prev) / (State.NextExp - prev))
+		expText.Text = string.format("EXP %s / %s", fmt(State.Exp), fmt(State.NextExp))
+	else
+		UIKit.setBar(expFill, 1)
+		expText.Text = "EXP " .. fmt(State.Exp) .. " (MÁX)"
+	end
+	goldLabel.Text = fmt(State.Gold)
+	essenceLabel.Text = fmt(State.Essence)
+	gemLabel.Text = fmt(State.Gems)
+	energyLabel.Text = State.Energy .. "/" .. State.EnergyMax
+
+	for _, slot in ipairs(SLOTS) do
+		local ui = abilityButtons[slot]
+		if State.Class then
+			local cls = Config.Classes[State.Class]
+			local abilityId = cls.Abilities[slot]
+			local tier = State.AbilityLevels and State.AbilityLevels[slot] or 1
+			local a = Config.Abilities[abilityId]
+			ui.Name.Text = Config.GetAbilityName(abilityId, tier)
+			ui.Tier.Text = string.rep("★", tier)
+			ui.Button.BackgroundColor3 = a.Color:Lerp(Color3.new(0, 0, 0), 0.45)
+		else
+			ui.Name.Text = "-"
+			ui.Tier.Text = ""
+		end
+	end
+	if altarModal.Visible then renderAltar() end
+	if shopModal.Visible then renderShop() end
+	if dungeonModal.Visible then renderDungeon() end
+end
+
+local function bindHumanoid(char)
+	local hum = char:WaitForChild("Humanoid")
+	local function upd()
+		UIKit.setBar(hpFill, hum.Health / math.max(1, hum.MaxHealth))
+		hpText.Text = string.format("HP %d / %d", math.max(0, math.floor(hum.Health)), math.floor(hum.MaxHealth))
+	end
+	hum.HealthChanged:Connect(upd)
+	hum:GetPropertyChangedSignal("MaxHealth"):Connect(upd)
+	upd()
+end
+if player.Character then task.spawn(bindHumanoid, player.Character) end
+player.CharacterAdded:Connect(bindHumanoid)
+
+---------------------------------------------------------------------
+-- Combate: apuntado y movimiento
+---------------------------------------------------------------------
+local function getRoot()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if root and hum and hum.Health > 0 then
+		return root, hum
+	end
+	return nil, nil
+end
+
+local function nearestEnemy(root, maxDist)
+	local best, bestD = nil, maxDist or 45
+	for _, arena in ipairs(workspace:GetChildren()) do
+		if string.sub(arena.Name, 1, 9) == "Mazmorra_" then
+			for _, m in ipairs(arena:GetChildren()) do
+				if m:GetAttribute("Enemy") then
+					local r = m:FindFirstChild("HumanoidRootPart")
+					local h = m:FindFirstChildOfClass("Humanoid")
+					if r and h and h.Health > 0 then
+						local dd = (r.Position - root.Position).Magnitude
+						if dd < bestD then
+							best, bestD = r, dd
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function aimDirection(fromButton)
+	local root = getRoot()
+	if not root then return nil end
+	local dir = nil
+	if not isTouch and not fromButton then
+		local hit = mouse.Hit.Position
+		local d = Vector3.new(hit.X - root.Position.X, 0, hit.Z - root.Position.Z)
+		if d.Magnitude > 1 then dir = d.Unit end
+	end
+	if not dir then
+		local target = nearestEnemy(root)
+		if target then
+			local d = Vector3.new(target.Position.X - root.Position.X, 0, target.Position.Z - root.Position.Z)
+			if d.Magnitude > 0.5 then dir = d.Unit end
+		end
+	end
+	if not dir then
+		local lv = root.CFrame.LookVector
+		dir = Vector3.new(lv.X, 0, lv.Z).Unit
+	end
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+	return dir
+end
+
+local function push(dir, speed, duration)
+	local root = getRoot()
+	if not root then return end
+	local att = Instance.new("Attachment")
+	att.Parent = root
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att
+	lv.MaxForce = 1e7
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VectorVelocity = dir * speed
+	lv.Parent = root
+	task.delay(duration, function()
+		lv:Destroy()
+		att:Destroy()
+	end)
+end
+
+local function ready(key)
+	return (cooldownEnds[key] or 0) <= os.clock()
+end
+
+local function startCooldown(key, dur)
+	cooldownEnds[key] = os.clock() + dur
+	cooldownDur[key] = dur
+end
+
+local function basicAttack(fromButton)
+	if not State or not State.Class or not ready("Basic") then return end
+	local dir = aimDirection(fromButton)
+	if not dir then return end
+	startCooldown("Basic", Config.BasicCooldown(Config.Classes[State.Class].VEL))
+	Net:FireServer("Basic", dir)
+end
+
+local function useAbility(slot, fromButton)
+	if not State or not State.Class or not ready(slot) then return end
+	local dir = aimDirection(fromButton)
+	if not dir then return end
+	local abilityId = Config.Classes[State.Class].Abilities[slot]
+	startCooldown(slot, Config.Abilities[abilityId].Cooldown)
+	Net:FireServer("Ability", slot, dir)
+end
+
+local function dodge()
+	if not ready("Dodge") then return end
+	local root, hum = getRoot()
+	if not root then return end
+	startCooldown("Dodge", Config.DodgeCooldown)
+	Net:FireServer("Dodge")
+	local md = hum.MoveDirection
+	local dir
+	if md.Magnitude > 0.1 then
+		dir = Vector3.new(md.X, 0, md.Z).Unit
+	else
+		local lv = root.CFrame.LookVector
+		dir = -Vector3.new(lv.X, 0, lv.Z).Unit
+	end
+	push(dir, 75, 0.2)
+	Effects.Play("dash", { Pos = root.Position, Look = dir, Range = 14, Color = Color3.fromRGB(120, 255, 255) })
+end
+
+attackBtn.MouseButton1Click:Connect(function() basicAttack(true) end)
+dodgeBtn.MouseButton1Click:Connect(dodge)
+for _, slot in ipairs(SLOTS) do
+	abilityButtons[slot].Button.MouseButton1Click:Connect(function()
+		useAbility(slot, true)
+	end)
+end
+
+local KEYMAP = { [Enum.KeyCode.Q] = "Q", [Enum.KeyCode.E] = "E", [Enum.KeyCode.R] = "R", [Enum.KeyCode.F] = "F" }
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		basicAttack(false)
+	elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.C then
+		dodge()
+	elseif KEYMAP[input.KeyCode] then
+		useAbility(KEYMAP[input.KeyCode], false)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input, processed)
+	if processed then return end
+	if input.UserInputType == Enum.UserInputType.MouseWheel and isoCamera then
+		isoZoom = math.clamp(isoZoom - input.Position.Z * 0.1, 0.55, 1.8)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Cámara isométrica (estilo Clash of Clans)
+---------------------------------------------------------------------
+local ISO_OFFSET = Vector3.new(26, 38, 26)
+RunService:BindToRenderStep("AbyssCamera", Enum.RenderPriority.Camera.Value + 1, function()
+	if not isoCamera then return end
+	local root = getRoot()
+	if not root then return end
+	camera.CameraType = Enum.CameraType.Scriptable
+	local focus = root.Position
+	local goal = CFrame.lookAt(focus + ISO_OFFSET * isoZoom, focus)
+	camera.CFrame = camera.CFrame:Lerp(goal, 0.25)
+end)
+
+camBtn.MouseButton1Click:Connect(function()
+	isoCamera = not isoCamera
+	camBtn.Text = isoCamera and "Cámara: Iso" or "Cámara: Libre"
+	if not isoCamera then
+		camera.CameraType = Enum.CameraType.Custom
+		local _, hum = getRoot()
+		if hum then camera.CameraSubject = hum end
+	end
+end)
+
+-- Cooldowns en pantalla
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	local function upd(key, ov, txt)
+		local endT = cooldownEnds[key] or 0
+		local dur = cooldownDur[key] or 1
+		if endT > t then
+			local left = endT - t
+			ov.Size = UDim2.new(1, 0, math.clamp(left / dur, 0, 1), 0)
+			txt.Text = left >= 1 and tostring(math.ceil(left)) or ""
+		else
+			ov.Size = UDim2.new(1, 0, 0, 0)
+			txt.Text = ""
+		end
+	end
+	upd("Basic", attackOv, attackCdText)
+	upd("Dodge", dodgeOv, dodgeCdText)
+	for _, slot in ipairs(SLOTS) do
+		local ui = abilityButtons[slot]
+		upd(slot, ui.Overlay, ui.CDText)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Botones del menú
+---------------------------------------------------------------------
+classBtn.MouseButton1Click:Connect(function()
+	if inDungeon then
+		notify("No podés cambiar de clase en una mazmorra.", "bad")
+		return
+	end
+	classModal.Visible = true
+end)
+helpBtn.MouseButton1Click:Connect(function()
+	helpModal.Visible = true
+end)
+leaveBtn.MouseButton1Click:Connect(function()
+	Net:FireServer("LeaveDungeon")
+end)
+energyPlus.MouseButton1Click:Connect(function()
+	renderShop()
+	shopModal.Visible = true
+end)
+
+---------------------------------------------------------------------
+-- Eventos del servidor
+---------------------------------------------------------------------
+local handlers = {}
+
+handlers.State = function(s)
+	State = s
+	refreshHUD()
+end
+
+handlers.Notify = function(text, kind)
+	notify(text, kind)
+end
+
+handlers.Popup = function(pos, amount, kind)
+	Effects.Popup(pos, amount, kind)
+end
+
+handlers.FX = function(kind, data)
+	Effects.Play(kind, data)
+end
+
+handlers.Cooldown = function(slot, cd)
+	startCooldown(slot, cd)
+end
+
+handlers.DashMove = function(look, range)
+	push(look, range / 0.25, 0.25)
+end
+
+handlers.Intro = function(entries)
+	queueDialogue(entries, function()
+		if not State or not State.Class then
+			classModal.Visible = true
+		end
+	end)
+end
+
+handlers.Dialogue = function(speaker, lines)
+	local entries = {}
+	for _, l in ipairs(lines) do
+		table.insert(entries, { Speaker = speaker, Text = l })
+	end
+	queueDialogue(entries)
+end
+
+handlers.Vex = function(text)
+	vexWhisper(text)
+end
+
+handlers.OpenDungeon = function(id)
+	currentDungeon = id
+	selectedDiff = "Normal"
+	renderDungeon()
+	dungeonModal.Visible = true
+end
+
+handlers.OpenAltar = function()
+	renderAltar()
+	altarModal.Visible = true
+end
+
+handlers.OpenShop = function()
+	renderShop()
+	shopModal.Visible = true
+end
+
+handlers.DungeonStart = function(name, diffName, act)
+	inDungeon = true
+	leaveBtn.Visible = true
+	dungeonBar.Visible = true
+	dungeonLabel.Text = name .. "  •  " .. diffName
+	notify(act .. ": " .. name, "floor")
+end
+
+handlers.Floor = function(n, total)
+	if n > total then
+		dungeonLabel.Text = string.gsub(dungeonLabel.Text, "  —.*$", "") .. "  —  JEFE"
+	else
+		dungeonLabel.Text = string.gsub(dungeonLabel.Text, "  —.*$", "") .. "  —  Piso " .. n .. "/" .. total
+	end
+end
+
+handlers.BossBar = function(name, hp, maxHp)
+	if not name then
+		bossFrame.Visible = false
+		return
+	end
+	bossFrame.Visible = true
+	bossName.Text = name
+	UIKit.setBar(bossFill, hp / math.max(1, maxHp))
+	bossText.Text = string.format("%d / %d", math.floor(hp), math.floor(maxHp))
+end
+
+handlers.DungeonDeath = function(canRevive, cost)
+	UIKit.clear(deathContent)
+	UIKit.label({ Parent = deathContent, Text = "El Abismo te reclama... ¿Volvés a la pelea?", Size = UDim2.new(1, 0, 0, 40),
+		TextSize = 17, Wrapped = true, Color = C.Muted })
+	local revive = UIKit.button({ Parent = deathContent, Text = canRevive and ("REVIVIR  —  ♦ " .. cost) or "Gemas insuficientes",
+		Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 0, 56), Color = canRevive and C.Good or Color3.fromRGB(70, 60, 80),
+		TextColor = Color3.fromRGB(10, 30, 10), TextSize = 18 })
+	revive.MouseButton1Click:Connect(function()
+		if canRevive then
+			Net:FireServer("Revive")
+			deathModal.Visible = false
+		end
+	end)
+	local give = UIKit.button({ Parent = deathContent, Text = "Volver a la Aldea", Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 118),
+		Color = C.Panel2, TextSize = 16 })
+	give.MouseButton1Click:Connect(function()
+		deathModal.Visible = false
+	end)
+	deathModal.Visible = true
+end
+
+handlers.DungeonEnd = function(result)
+	inDungeon = false
+	leaveBtn.Visible = false
+	dungeonBar.Visible = false
+	bossFrame.Visible = false
+	deathModal.Visible = false
+	UIKit.clear(resultContent)
+	if result.Success then
+		resultTitle.Text = "¡Mazmorra completada!"
+		local lines = {
+			result.Dungeon,
+			"",
+			"+" .. fmt(result.Exp) .. " EXP",
+			"+" .. fmt(result.Gold) .. " oro",
+			"+" .. fmt(result.Essence) .. " esencia",
+		}
+		if result.FirstClear then table.insert(lines, "¡Bonus de primera vez x1.5!") end
+		if result.RankUp then table.insert(lines, "¡SUBISTE A RANGO " .. result.RankName .. "!") end
+		UIKit.label({ Parent = resultContent, Text = table.concat(lines, "\n"), Size = UDim2.new(1, 0, 1, -60), TextSize = 19,
+			Wrapped = true, YAlign = Enum.TextYAlignment.Top, XAlign = Enum.TextXAlignment.Center, Color = C.Text })
+	else
+		resultTitle.Text = "Derrota"
+		UIKit.label({ Parent = resultContent, Text = result.Dungeon .. "\n\nVolvé más fuerte. Evolucioná tus poderes en el Altar.",
+			Size = UDim2.new(1, 0, 1, -60), TextSize = 18, Wrapped = true, YAlign = Enum.TextYAlignment.Top,
+			XAlign = Enum.TextXAlignment.Center, Color = C.Muted })
+	end
+	local ok = UIKit.button({ Parent = resultContent, Text = "Continuar", Size = UDim2.new(1, 0, 0, 48), Position = UDim2.new(0, 0, 1, -50),
+		Color = C.Accent, TextSize = 18 })
+	ok.MouseButton1Click:Connect(function()
+		resultModal.Visible = false
+		if result.ChooseEnding then
+			openEnding()
+		end
+	end)
+	resultModal.Visible = true
+end
+
+Net.OnClientEvent:Connect(function(action, ...)
+	local h = handlers[action]
+	if h then
+		local ok, err = pcall(h, ...)
+		if not ok then
+			warn("[AbyssSurge] Cliente " .. tostring(action) .. ": " .. tostring(err))
+		end
+	end
+end)
+
+Net:FireServer("RequestState")
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Effects — efectos visuales locales (no afectan la lógica)
+
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local Effects = {}
+
+local folder = workspace:FindFirstChild("FX_Local")
+if not folder then
+	folder = Instance.new("Folder")
+	folder.Name = "FX_Local"
+	folder.Parent = workspace
+end
+
+local function fxPart(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	for k, v in pairs(props) do
+		p[k] = v
+	end
+	p.Parent = folder
+	return p
+end
+
+local function fade(p, t, goal)
+	goal = goal or {}
+	goal.Transparency = 1
+	TweenService:Create(p, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+	Debris:AddItem(p, t + 0.05)
+end
+
+local function ground(pos)
+	return Vector3.new(pos.X, pos.Y - 2.6, pos.Z)
+end
+
+function Effects.Popup(pos, amount, kind)
+	local anchor = fxPart({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, Position = pos })
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 120, 0, 44)
+	bb.AlwaysOnTop = true
+	bb.Parent = anchor
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.new(1, 0, 1, 0)
+	t.Font = Enum.Font.GothamBlack
+	t.TextScaled = true
+	t.TextStrokeTransparency = 0.2
+	if kind == "crit" then
+		t.Text = tostring(amount) .. "!"
+		t.TextColor3 = Color3.fromRGB(255, 220, 40)
+		bb.Size = UDim2.new(0, 160, 0, 58)
+	elseif kind == "taken" then
+		t.Text = "-" .. tostring(amount)
+		t.TextColor3 = Color3.fromRGB(255, 60, 70)
+	elseif kind == "dodge" then
+		t.Text = "ESQUIVADO"
+		t.TextColor3 = Color3.fromRGB(120, 255, 255)
+	elseif kind == "exp" then
+		t.Text = "+" .. tostring(amount) .. " EXP"
+		t.TextColor3 = Color3.fromRGB(190, 120, 255)
+	else
+		t.Text = tostring(amount)
+		t.TextColor3 = Color3.new(1, 1, 1)
+	end
+	t.Parent = bb
+	local rnd = Vector3.new(math.random(-10, 10) / 10, 0, math.random(-10, 10) / 10)
+	TweenService:Create(anchor, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pos + Vector3.new(0, 4, 0) + rnd }):Play()
+	TweenService:Create(t, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(anchor, 1)
+end
+
+function Effects.Slash(data)
+	local look = data.Look
+	local r = data.Range or 8
+	local base = CFrame.lookAt(data.Pos, data.Pos + look)
+	for i = -2, 2 do
+		local ang = math.rad(i * 22)
+		local cf = base * CFrame.Angles(0, ang, 0) * CFrame.new(0, 0, -r * 0.55)
+		local p = fxPart({ Size = Vector3.new(0.4, 0.4, r * 0.9), CFrame = cf, Color = data.Color, Transparency = 0.15 })
+		fade(p, 0.25, { Size = Vector3.new(0.1, 0.1, r) })
+	end
+end
+
+function Effects.Nova(data)
+	local r = data.Range or 10
+	local p = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 2, 2), Color = data.Color, Transparency = 0.2,
+		CFrame = CFrame.new(ground(data.Pos)) * CFrame.Angles(0, 0, math.rad(90)) })
+	fade(p, 0.45, { Size = Vector3.new(0.4, r * 2, r * 2) })
+	local s = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2, 2), Color = data.Color, Transparency = 0.4, Position = data.Pos })
+	fade(s, 0.35, { Size = Vector3.new(r, r, r) })
+end
+
+function Effects.Beam(data)
+	local len = data.Range or 30
+	local cf = CFrame.lookAt(data.Pos, data.Pos + data.Look) * CFrame.new(0, 0, -len / 2)
+	local p = fxPart({ Size = Vector3.new(1.4, 1.4, len), CFrame = cf, Color = data.Color, Transparency = 0.1 })
+	fade(p, 0.35, { Size = Vector3.new(0.2, 0.2, len) })
+	local tip = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3, 3), Color = data.Color, Transparency = 0.2,
+		Position = data.Pos + data.Look * len })
+	fade(tip, 0.4, { Size = Vector3.new(8, 8, 8) })
+end
+
+function Effects.Dash(data)
+	local len = data.Range or 20
+	local cf = CFrame.lookAt(data.Pos, data.Pos + data.Look) * CFrame.new(0, 0, -len / 2)
+	local p = fxPart({ Size = Vector3.new(4, 4, len), CFrame = cf, Color = data.Color, Transparency = 0.6 })
+	fade(p, 0.4, { Size = Vector3.new(0.5, 0.5, len) })
+end
+
+function Effects.Sphere(data)
+	local s = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(4, 4, 4), Color = data.Color, Transparency = 0.5,
+		Material = Enum.Material.ForceField, Position = data.Pos })
+	fade(s, 0.8, { Size = Vector3.new(12, 12, 12) })
+end
+
+function Effects.Telegraph(data)
+	local r = data.Range
+	local t = data.Time or 1.2
+	local cf = CFrame.new(ground(data.Pos) + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	local outer = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, r * 2, r * 2), CFrame = cf,
+		Color = Color3.fromRGB(255, 30, 30), Transparency = 0.7 })
+	local inner = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 0.5, 0.5), CFrame = cf,
+		Color = Color3.fromRGB(255, 60, 30), Transparency = 0.45 })
+	TweenService:Create(inner, TweenInfo.new(t, Enum.EasingStyle.Linear), { Size = Vector3.new(0.25, r * 2, r * 2) }):Play()
+	Debris:AddItem(outer, t)
+	Debris:AddItem(inner, t)
+end
+
+function Effects.Windup(data)
+	local s = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.5, 1.5), Color = data.Color or Color3.new(1, 0, 0),
+		Transparency = 0.3, Position = data.Pos + Vector3.new(0, 2, 0) })
+	fade(s, 0.35, { Size = Vector3.new(4, 4, 4) })
+end
+
+function Effects.Play(kind, data)
+	if kind == "slash" then
+		Effects.Slash(data)
+	elseif kind == "nova" then
+		Effects.Nova(data)
+	elseif kind == "beam" then
+		Effects.Beam(data)
+	elseif kind == "dash" then
+		Effects.Dash(data)
+	elseif kind == "shield" or kind == "heal" or kind == "buff" then
+		Effects.Sphere(data)
+	elseif kind == "telegraph" then
+		Effects.Telegraph(data)
+	elseif kind == "enemyWindup" then
+		Effects.Windup(data)
+	end
+end
+
+return Effects
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">UIKit</string><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: UIKit — helpers para construir la interfaz por código
+
+local TweenService = game:GetService("TweenService")
+
+local UIKit = {}
+
+UIKit.Colors = {
+	Bg = Color3.fromRGB(14, 10, 24),
+	Panel = Color3.fromRGB(26, 18, 42),
+	Panel2 = Color3.fromRGB(38, 26, 62),
+	Accent = Color3.fromRGB(160, 70, 255),
+	Accent2 = Color3.fromRGB(0, 220, 255),
+	Text = Color3.fromRGB(240, 235, 255),
+	Muted = Color3.fromRGB(160, 150, 185),
+	Good = Color3.fromRGB(90, 230, 120),
+	Bad = Color3.fromRGB(255, 70, 90),
+	Gold = Color3.fromRGB(255, 205, 70),
+	Essence = Color3.fromRGB(220, 90, 255),
+	Gem = Color3.fromRGB(0, 220, 255),
+	Energy = Color3.fromRGB(120, 255, 140),
+}
+
+function UIKit.new(className, props, children)
+	local inst = Instance.new(className)
+	for k, v in pairs(props or {}) do
+		if k ~= "Parent" then
+			inst[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = inst
+	end
+	if props and props.Parent then
+		inst.Parent = props.Parent
+	end
+	return inst
+end
+
+function UIKit.corner(parent, r)
+	return UIKit.new("UICorner", { CornerRadius = UDim.new(0, r or 10), Parent = parent })
+end
+
+function UIKit.stroke(parent, color, thickness, transparency)
+	return UIKit.new("UIStroke", {
+		Color = color or UIKit.Colors.Accent, Thickness = thickness or 2,
+		Transparency = transparency or 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent,
+	})
+end
+
+function UIKit.padding(parent, px)
+	return UIKit.new("UIPadding", {
+		PaddingTop = UDim.new(0, px), PaddingBottom = UDim.new(0, px),
+		PaddingLeft = UDim.new(0, px), PaddingRight = UDim.new(0, px), Parent = parent,
+	})
+end
+
+function UIKit.gradient(parent, c1, c2, rot)
+	return UIKit.new("UIGradient", { Color = ColorSequence.new(c1, c2), Rotation = rot or 90, Parent = parent })
+end
+
+function UIKit.panel(props)
+	local f = UIKit.new("Frame", {
+		BackgroundColor3 = UIKit.Colors.Panel, BorderSizePixel = 0,
+		Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
+		BackgroundTransparency = props.Transparency or 0.08, Name = props.Name or "Panel",
+		Visible = props.Visible ~= false, Parent = props.Parent, ZIndex = props.ZIndex or 1,
+	})
+	UIKit.corner(f, props.Radius or 12)
+	UIKit.stroke(f, props.Stroke or UIKit.Colors.Accent, 2, 0.35)
+	return f
+end
+
+function UIKit.label(props)
+	return UIKit.new("TextLabel", {
+		BackgroundTransparency = 1, Text = props.Text or "", TextColor3 = props.Color or UIKit.Colors.Text,
+		Font = props.Font or Enum.Font.GothamBold, TextSize = props.TextSize or 16, TextScaled = props.Scaled or false,
+		TextXAlignment = props.XAlign or Enum.TextXAlignment.Left, TextYAlignment = props.YAlign or Enum.TextYAlignment.Center,
+		TextWrapped = props.Wrapped or false, RichText = props.Rich or false,
+		Size = props.Size or UDim2.new(1, 0, 0, 20), Position = props.Position or UDim2.new(0, 0, 0, 0),
+		AnchorPoint = props.AnchorPoint or Vector2.new(0, 0), Name = props.Name or "Label",
+		TextStrokeTransparency = props.Stroke and 0.5 or 1, ZIndex = props.ZIndex or 1, Parent = props.Parent,
+	})
+end
+
+function UIKit.button(props)
+	local b = UIKit.new("TextButton", {
+		BackgroundColor3 = props.Color or UIKit.Colors.Accent, BorderSizePixel = 0, AutoButtonColor = true,
+		Text = props.Text or "", TextColor3 = props.TextColor or Color3.new(1, 1, 1), Font = props.Font or Enum.Font.GothamBlack,
+		TextSize = props.TextSize or 16, TextScaled = props.Scaled or false, TextWrapped = true,
+		Size = props.Size, Position = props.Position or UDim2.new(), AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
+		Name = props.Name or "Button", ZIndex = props.ZIndex or 1, Parent = props.Parent,
+	})
+	UIKit.corner(b, props.Radius or 10)
+	if props.Stroke ~= false then
+		UIKit.stroke(b, Color3.new(1, 1, 1), 1.5, 0.75)
+	end
+	return b
+end
+
+function UIKit.bar(props)
+	local back = UIKit.new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(10, 5, 18), BorderSizePixel = 0, Size = props.Size, Position = props.Position,
+		AnchorPoint = props.AnchorPoint or Vector2.new(0, 0), Name = props.Name or "Bar", Parent = props.Parent,
+	})
+	UIKit.corner(back, 6)
+	local fill = UIKit.new("Frame", {
+		BackgroundColor3 = props.Color or UIKit.Colors.Accent, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, 0), Name = "Fill", Parent = back,
+	})
+	UIKit.corner(fill, 6)
+	local txt = UIKit.label({ Parent = back, Size = UDim2.new(1, 0, 1, 0), Text = "", TextSize = props.TextSize or 13,
+		XAlign = Enum.TextXAlignment.Center, Stroke = true, ZIndex = 2, Name = "Text" })
+	return back, fill, txt
+end
+
+function UIKit.setBar(fill, pct)
+	pct = math.clamp(pct, 0, 1)
+	TweenService:Create(fill, TweenInfo.new(0.25), { Size = UDim2.new(pct, 0, 1, 0) }):Play()
+end
+
+function UIKit.modal(screen, title, w, h)
+	local shade = UIKit.new("Frame", {
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Size = UDim2.new(1, 0, 1, 0),
+		Visible = false, ZIndex = 20, Name = "Modal_" .. title, Parent = screen, Active = true,
+	})
+	local box = UIKit.panel({ Parent = shade, Size = UDim2.new(0, w, 0, h), Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 21, Name = "Box" })
+	UIKit.new("UISizeConstraint", { MaxSize = Vector2.new(w, h), Parent = box })
+	box.Size = UDim2.new(0.92, 0, 0.88, 0)
+	UIKit.gradient(box, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 170, 220), 90)
+	local titleL = UIKit.label({ Parent = box, Text = title, TextSize = 24, Font = Enum.Font.GothamBlack,
+		Size = UDim2.new(1, -60, 0, 40), Position = UDim2.new(0, 18, 0, 8), Color = UIKit.Colors.Text, ZIndex = 22, Name = "Title" })
+	local close = UIKit.button({ Parent = box, Text = "X", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(1, -46, 0, 10),
+		Color = UIKit.Colors.Bad, ZIndex = 22, Name = "Close" })
+	local content = UIKit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -32, 1, -64), Position = UDim2.new(0, 16, 0, 56),
+		ZIndex = 22, Name = "Content", Parent = box })
+	close.MouseButton1Click:Connect(function()
+		shade.Visible = false
+	end)
+	return shade, content, titleL, close
+end
+
+function UIKit.clear(frame)
+	for _, c in ipairs(frame:GetChildren()) do
+		if not c:IsA("UIListLayout") and not c:IsA("UIGridLayout") and not c:IsA("UIPadding") then
+			c:Destroy()
+		end
+	end
+end
+
+return UIKit
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000011"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000010"><Properties><string name="Name">Health</string><bool name="Disabled">false</bool><ProtectedString name="Source"><![CDATA[-- Abyss Surge :: Regeneración (reemplaza el script "Health" por defecto de Roblox)
+-- Solo regenera vida en la Aldea, no dentro de las mazmorras.
+local Players = game:GetService("Players")
+local char = script.Parent
+local hum = char:WaitForChild("Humanoid")
+local player = Players:GetPlayerFromCharacter(char)
+
+while char.Parent and hum.Health > 0 do
+	task.wait(1)
+	if player and not player:GetAttribute("InDungeon") and hum.Health < hum.MaxHealth then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * 0.06)
+	end
+end
+]]></ProtectedString></Properties></Item></Item></Item></roblox>

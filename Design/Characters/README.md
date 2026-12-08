@@ -22,7 +22,7 @@
 ## Recordatorios de diseño
 
 - El visor del Surfista es una **franja única de luz**, no dos ojos.
-  Su color es el HUD de Corrupción — ver [VisorTint.cs](../../Unity/Assets/Scripts/UI/VisorTint.cs)
+  Su color es el HUD de Corrupción — lógica equivalente ahora vive en el cliente de Roblox (`src/client/`)
 - Los Despiertos son **estructuras portuarias reanimadas**: grúas, boyas,
   cascos. Nunca criaturas. Nunca ojos.
 - Halla es el único personaje **sin casco**. Sus ojos no reflejan luz.

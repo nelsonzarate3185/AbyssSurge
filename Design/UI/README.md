@@ -4,7 +4,7 @@
 
 **El HUD es mínimo.** El estado más importante del juego —la Corrupción— se
 comunica por el color del visor del personaje, no por la interfaz.
-Ver [VisorTint.cs](../../Unity/Assets/Scripts/UI/VisorTint.cs).
+Lógica equivalente ahora vive en el cliente de Roblox (`src/client/`).
 
 ## Elementos del HUD de run
 

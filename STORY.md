@@ -12,10 +12,10 @@
 
 | | |
 |---|---|
-| **Género** | RPG estratégico mobile |
+| **Género** | RPG de acción multijugador |
 | **Referencias** | Clash of Clans (estrategia) + Solo Leveling (narrativa) + estética anime |
-| **Plataformas** | Android + iOS |
-| **Stack** | Unity + Supabase + MercadoPago Paraguay |
+| **Plataformas** | Roblox (PC, consola y móvil) |
+| **Stack** | Roblox (Luau) + DataStoreService + Developer Products |
 | **Duración de campaña** | ~12 horas |
 
 ## Visión

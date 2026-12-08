@@ -1,0 +1,25 @@
+{
+  "name": "AbyssSurge",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "AbyssShared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/character"
+      }
+    }
+  }
+}

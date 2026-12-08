@@ -1,64 +1,132 @@
-# Abyss Surge — *Rise from the Darkness*
+# Abyss Surge — Roblox
 
-RPG estratégico mobile (Clash of Clans + Solo Leveling) en Unity, con backend
-en Supabase y pagos por MercadoPago Paraguay. Android + iOS.
+RPG de acción en **Roblox**: Cazadores Despiertos en el mundo de Aetheron, mazmorras de 3 pisos + jefe,
+rangos E → SSS, evolución de poderes y la historia de Lyra, Kael, Vex y Vor.
 
-> ### ⚠️ Estado del repo
+Todo el mundo (aldea, portales, arenas, enemigos, UI) se genera **por código** al darle Play: no hace
+falta importar modelos ni assets.
+
+> ### Estado del repo
 >
 > La fuente de verdad del diseño es
 > [Docs/Abyss_Surge_Trama_y_Personajes.pdf](Docs/Abyss_Surge_Trama_y_Personajes.pdf).
 >
-> [STORY.md](STORY.md) y [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) están
-> reescritos desde ese PDF y son válidos.
+> [STORY.md](STORY.md), [GAME_MECHANICS.md](GAME_MECHANICS.md) y
+> [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) están reescritos desde ese PDF y
+> son válidos para la versión Roblox.
 >
-> Los documentos de diseño, el backend de [Supabase/](Supabase/) y el contrato
-> de [Docs/API/](Docs/API/) están alineados con el PDF. El backend **todavía no
-> se ejecutó** — ver "Estado real" en [Supabase/README.md](Supabase/README.md).
+> El juego vive en [`src/`](src/) (proyecto Rojo) y corre completo: aldea,
+> clases, poderes, mazmorras, rangos, historia y monetización con Developer
+> Products. Ver "Qué incluye" abajo.
 >
-> **Sigue desactualizado:** el cliente [Unity/](Unity/) —sus scripts son los del
-> scaffold inicial, que describía otro juego— y
-> [Docs/Architecture/](Docs/Architecture/).
+> [Design/](Design/) tiene specs de arte de una versión anterior del juego
+> (buceo/descenso) que no se actualizaron todavía a los Cazadores — hoy el
+> cliente no necesita sprites porque genera todo por código.
+
+## Abrir y jugar (2 minutos)
+
+1. Doble click en **`AbyssSurge.rbxlx`** (o en Roblox Studio: *File → Open from File*).
+2. Apretá **Play** (F5). La aldea se construye sola al iniciar el servidor.
+3. Para que se guarde el progreso en Studio: *Home → Game Settings → Security →* activá
+   **Enable Studio Access to API Services** (primero tenés que publicar el lugar con *File → Publish to Roblox*).
+
+> En modo edición el Workspace se ve vacío: es normal, el mapa aparece al darle Play.
+
+## Controles
+
+| PC | Acción |
+|---|---|
+| WASD | Moverse |
+| Click | Ataque básico (apunta al mouse) |
+| Q / E / R / F | Poderes de clase |
+| Shift o C | Esquivar (invulnerable ~0,45 s) |
+| T | Interactuar (portales, NPCs, altar, tienda) |
+| Rueda | Zoom de cámara isométrica |
+
+En móvil: joystick + botones en pantalla; los ataques apuntan solos al enemigo más cercano.
+
+## Qué incluye
+
+- **4 clases** con los stats del documento de diseño: Dark Slayer, Phantom Guard, Abyss Mage, Beast Hunter.
+  Cada una con 4 poderes (Q/E/R/F): cortes, áreas, proyectiles, dashes, escudos, curación, buffs e invocaciones.
+- **Evolución de poderes** en el Altar (4 niveles por poder, requiere oro + esencia + rango).
+  Ej.: Golpe Sombra → Cortadura Abismo → Tornado Oscuro (área) → Invocación Espectros (área + espectros).
+- **Rangos E, D, C, B, A, S, SS, SSS**: suben HP/ATK/DEF y el aura del personaje crece y se oscurece.
+- **5 mazmorras** (Actos I–V): Grieta de los Goblins, Bosque Marchito, Cripta Hueca, Profundidades del Abismo
+  y la Ciudadela de Vor. 3 pisos + jefe, dificultad Normal / Hard / Imposible, costo 10 de energía.
+- **Jefes con ataque telegrafiado** (círculo rojo): se esquivan con Shift.
+- **Historia**: intro de Vex y Lyra, diálogos de Lyra y Kael según tu rango, susurros de Vex al subir de rango,
+  Vor como jefe final y **elección de final** (Unión / Sacrificio / Nuevo Líder).
+- **Energía** que se regenera (1 cada 30 s, también offline), **gemas** sin pay-to-win (energía y revivir).
+- **Guardado** con DataStore (autoguardado cada 2 min y al salir).
+- **Cámara isométrica** estilo Clash of Clans (botón para cambiar a cámara libre).
 
 ## Estructura del workspace
 
 | Carpeta | Qué contiene |
 |---|---|
 | [Docs/Abyss_Surge_Trama_y_Personajes.pdf](Docs/Abyss_Surge_Trama_y_Personajes.pdf) | **Fuente de verdad** del diseño |
-| [STORY.md](STORY.md) | Trama, mundo de Aetheron, 6 actos ✅ |
-| [GAME_MECHANICS.md](GAME_MECHANICS.md) | Combate, mazmorras, energía, rangos, clanes, economía ✅ |
-| [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) | 4 clases jugables, 4 NPCs, rangos, poderes ✅ |
+| [STORY.md](STORY.md) | Trama, mundo de Aetheron, 6 actos |
+| [GAME_MECHANICS.md](GAME_MECHANICS.md) | Combate, mazmorras, energía, rangos, economía |
+| [CHARACTER_DESIGN.md](CHARACTER_DESIGN.md) | 4 clases jugables, 4 NPCs, rangos, poderes |
 | [SETUP_CLAUDE_CODE.md](SETUP_CLAUDE_CODE.md) | Cómo trabajar en este repo con Claude Code |
-| [Unity/](Unity/) | Cliente móvil — scripts, escenas, recursos ⚠️ |
-| [Supabase/](Supabase/) | Schema SQL, Edge Functions, seeds ✅ |
-| [Docs/](Docs/) | API ✅ · arquitectura ⚠️ |
-| [Design/](Design/) | Especificaciones y assets visuales |
+| [src/](src/) | Todo el juego (proyecto Rojo) — ver detalle abajo |
+| [Design/](Design/) | Especificaciones de arte (desactualizadas, ver nota arriba) |
+| [Docs/](Docs/) | Índice de documentación |
 
-## Arranque rápido
-
-```bash
-make env                   # crea .env desde .env.example
-make help                  # lista de comandos disponibles
-make db-link               # vincula con el proyecto AbyssSurge en Supabase
-make db-start              # levanta Supabase local (requiere Docker)
-make db-reset              # aplica migrations + seeds
+```
+AbyssSurge_rblx/
+├── AbyssSurge.rbxlx           ← abrir en Roblox Studio
+├── default.project.json       ← proyecto Rojo (para editar en VS Code)
+├── tools/build_rbxlx.py       ← regenera el .rbxlx desde src/ sin Rojo
+└── src/
+    ├── shared/   → ReplicatedStorage.AbyssShared
+    │   ├── Config.lua         (balance: clases, poderes, enemigos, mazmorras, rangos, tienda)
+    │   └── Story.lua          (diálogos y narrativa)
+    ├── server/   → ServerScriptService
+    │   ├── Main.server.lua    (entrada, red, prompts, compras)
+    │   ├── DataService.lua    (DataStore, stats, energía)
+    │   ├── WorldBuilder.lua   (aldea, portales, arenas, iluminación)
+    │   ├── CombatService.lua  (ataques y poderes validados en servidor)
+    │   ├── DungeonService.lua (pisos, jefes, IA, recompensas, revivir)
+    │   └── EnemyFactory.lua   (enemigos/jefes hechos de partes)
+    ├── client/   → StarterPlayer.StarterPlayerScripts
+    │   ├── ClientMain.client.lua (HUD, menús, controles, cámara)
+    │   ├── UIKit.lua          (helpers de UI)
+    │   └── Effects.lua        (efectos visuales y números de daño)
+    └── character/ → StarterCharacterScripts
+        └── Health.server.lua  (regenera vida solo en la aldea)
 ```
 
-Proyecto Supabase: **AbyssSurge** · ref `ocmroiupftpbsukuqvyu`
+## Editar en VS Code con Rojo (recomendado)
 
-Abrí `AbyssSurge.code-workspace` en VS Code para tener las carpetas separadas.
+1. Instalá Rojo (`aftman add rojo-rbx/rojo` o la extensión *Rojo* de VS Code) y el plugin de Rojo en Studio.
+2. En esta carpeta: `rojo serve`.
+3. En Studio, plugin Rojo → **Connect**. Lo que edites en `src/` se sincroniza en vivo.
 
-El cliente Unity se abre desde Unity Hub apuntando a la carpeta `Unity/`.
+Sin Rojo: editá `src/` y corré `python tools/build_rbxlx.py` para regenerar el `.rbxlx`.
+
+## Monetización
+
+En `src/shared/Config.lua → Config.GemProducts` poné los IDs de tus **Developer Products**
+(Creator Dashboard → tu experiencia → Monetization → Developer Products). Con `ProductId = 0` el botón avisa
+que falta configurarlo. El procesamiento de compras ya está en `Main.server.lua` (`ProcessReceipt`).
 
 ## Requisitos
 
-- **Unity** 2022.3 LTS o superior (módulos Android / iOS)
-- **Supabase CLI** — `npm i -g supabase` o `scoop install supabase`
-- **Docker Desktop** (para Supabase local)
-- **Node.js** 20+ (para las Edge Functions y Deno tooling)
+- **Roblox Studio** (instalado localmente)
+- **Rojo** (opcional, para editar en VS Code con sync en vivo)
+- **Python 3** (opcional, solo si regenerás el `.rbxlx` sin Rojo)
 
 ## Convenciones
 
-- Namespace C#: `AbyssSurge.<Area>` (`Core`, `UI`, `Gameplay`, `Network`)
-- Tablas SQL en `snake_case`, siempre con RLS activo
-- Migrations con nombre `NNN_descripcion.sql`, nunca se editan una vez aplicadas
-- Los assets grandes (`.psd`, `.wav`, `.fbx`) no van al repo — ver [.gitignore](.gitignore)
+- Luau: `PascalCase` para módulos y funciones públicas, `camelCase` para variables locales
+- Los números de balance van siempre en `Config.lua`, nunca hardcodeados en los servicios
+- Los assets binarios grandes (`.psd`, `.wav`, `.fbx`) no van al repo — ver [.gitignore](.gitignore)
+
+## Próximos pasos sugeridos
+
+- Clanes (máx 50, roles, Ciudadela, Clan Wars cada 3 días) con `MemoryStoreService` + DataStore.
+- Grupos para entrar a mazmorras con amigos.
+- Modelos/animaciones propios (reemplazar `EnemyFactory` y agregar animaciones de ataque).
+- Skins cosméticas y Battle Pass con gemas.
