@@ -119,7 +119,7 @@ Cadena de ejemplo (Dark Slayer):
 | 4 | **Invocación Espectros** | Summon |
 
 Cada evolución requiere **desafíos especiales + esencia + oro**. No se compra
-con gemas — ver la filosofía de monetización en [GAME_MECHANICS.md](GAME_MECHANICS.md).
+con cristales — ver la filosofía de monetización en [GAME_MECHANICS.md](GAME_MECHANICS.md).
 
 Loadout en combate: **4 poderes activos + 2 pasivos**. Categorías: magia,
 defensa, summons, control.

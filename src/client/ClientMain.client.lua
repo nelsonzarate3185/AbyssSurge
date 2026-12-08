@@ -14,6 +14,7 @@ local camera = workspace.CurrentCamera
 
 local Shared = ReplicatedStorage:WaitForChild("AbyssShared")
 local Config = require(Shared:WaitForChild("Config"))
+local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local Net = Shared:WaitForChild("Net")
 
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
@@ -89,7 +90,7 @@ local function currency(order, icon, color)
 end
 local goldLabel = currency(1, "●", C.Gold)
 local essenceLabel = currency(2, "◆", C.Essence)
-local gemLabel = currency(3, "♦", C.Gem)
+local crystalLabel = currency(3, "♦", C.Gem)
 local energyLabel = currency(4, "⚡", C.Energy)
 energyLabel.Size = UDim2.new(1, -60, 1, 0)
 local energyPlus = UIKit.button({ Parent = energyLabel.Parent, Text = "+", Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -28, 0.5, 0),
@@ -397,29 +398,107 @@ end
 ---------------------------------------------------------------------
 -- MODAL: tienda
 ---------------------------------------------------------------------
-local shopModal, shopContent = UIKit.modal(screen, "Tienda de Gemas", 560, 400)
+local shopModal, shopContent = UIKit.modal(screen, "Tienda", 680, 560)
+
+local shopScroll = UIKit.new("ScrollingFrame", {
+	Parent = shopContent, Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+	ScrollBarThickness = 6, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticCanvasSize.Y, Name = "Scroll",
+})
+UIKit.new("UIListLayout", { Parent = shopScroll, FillDirection = Enum.FillDirection.Vertical,
+	Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
+
+local function shopSection(order, text)
+	UIKit.label({ Parent = shopScroll, Text = text, Size = UDim2.new(1, 0, 0, 22), TextSize = 15,
+		Font = Enum.Font.GothamBlack, Color = C.Accent2, LayoutOrder = order })
+end
+
+-- Fila horizontal de N botones iguales, devuelve la fila (Frame) para conectar clicks
+local function shopRow(order, height, items, buttonColor, onClick)
+	local row = UIKit.new("Frame", { Parent = shopScroll, Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1, LayoutOrder = order })
+	local n = #items
+	for i, item in ipairs(items) do
+		local b = UIKit.button({ Parent = row, Text = item.Name .. "\n" .. item.Price .. (item.Owned and "\n(ya lo tenés)" or ""),
+			Size = UDim2.new(1 / n, -6, 1, 0), Position = UDim2.new((i - 1) / n, 3, 0, 0),
+			Color = item.Owned and Color3.fromRGB(60, 55, 70) or buttonColor, TextSize = 13 })
+		if not item.Owned then
+			b.MouseButton1Click:Connect(function()
+				onClick(item.Id)
+			end)
+		end
+	end
+	return row
+end
 
 local function renderShop()
 	UIKit.clear(shopContent)
-	UIKit.label({ Parent = shopContent, Text = "Sin pay-to-win: las gemas solo sirven para energía, revivir y cosméticos.",
-		Size = UDim2.new(1, 0, 0, 36), TextSize = 14, Color = C.Muted, Wrapped = true })
-	for i, p in ipairs(Config.GemProducts) do
-		local b = UIKit.button({ Parent = shopContent, Text = "♦ " .. p.Label .. (p.ProductId == 0 and "\n(configurar ID)" or ""),
-			Size = UDim2.new(0.31, 0, 0, 90), Position = UDim2.new((i - 1) * 0.345, 0, 0, 46), Color = Color3.fromRGB(0, 120, 160), TextSize = 16 })
-		b.MouseButton1Click:Connect(function()
-			Net:FireServer("BuyGems", i)
-		end)
+	shopSection(1, "Cristales de Mana")
+	UIKit.label({ Parent = shopScroll, Text = "Sin pay-to-win: los cristales solo sirven para energía, revivir y cosméticos.",
+		Size = UDim2.new(1, 0, 0, 30), TextSize = 13, Color = C.Muted, Wrapped = true, LayoutOrder = 2 })
+	local crystalItems = {}
+	for _, p in ipairs(MonetizationConfig.Products) do
+		if p.Grant.Type == "Crystals" then
+			table.insert(crystalItems, p)
+		end
 	end
-	local gems = State and State.Gems or 0
-	UIKit.label({ Parent = shopContent, Text = "Tus gemas: ♦ " .. fmt(gems), Position = UDim2.new(0, 0, 0, 150), Size = UDim2.new(1, 0, 0, 24),
-		TextSize = 18, Color = C.Gem })
-	local refill = UIKit.button({ Parent = shopContent, Text = "Recargar energía completa  —  ♦ " .. Config.GemCosts.EnergyRefill,
-		Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 186), Color = C.Good, TextColor = Color3.fromRGB(10, 30, 10), TextSize = 17 })
+	shopRow(3, 64, crystalItems, Color3.fromRGB(0, 120, 160), function(id)
+		Net:FireServer("ComprarProducto", id)
+	end)
+
+	local crystals = State and State.Crystals or 0
+	UIKit.label({ Parent = shopScroll, Text = "Tus cristales: ♦ " .. fmt(crystals), Size = UDim2.new(1, 0, 0, 24),
+		TextSize = 17, Color = C.Gem, LayoutOrder = 4 })
+	local refill = UIKit.button({ Parent = shopScroll, Text = "Recargar energía completa  —  ♦ " .. Config.CrystalCosts.EnergyRefill,
+		Size = UDim2.new(1, 0, 0, 46), Color = C.Good, TextColor = Color3.fromRGB(10, 30, 10), TextSize = 16, LayoutOrder = 5 })
 	refill.MouseButton1Click:Connect(function()
 		Net:FireServer("BuyEnergy")
 	end)
-	UIKit.label({ Parent = shopContent, Text = "Revivir en mazmorra: ♦ " .. Config.GemCosts.Revive .. "   •   Skins y Battle Pass: próximamente",
-		Position = UDim2.new(0, 0, 0, 250), Size = UDim2.new(1, 0, 0, 40), TextSize = 14, Color = C.Muted, Wrapped = true })
+	UIKit.label({ Parent = shopScroll, Text = "Revivir en mazmorra: ♦ " .. Config.CrystalCosts.Revive .. " (o comprá un Revivir abajo, es gratis en tu próxima muerte).",
+		Size = UDim2.new(1, 0, 0, 30), TextSize = 13, Color = C.Muted, Wrapped = true, LayoutOrder = 6 })
+
+	shopSection(7, "Pases de Cazador")
+	local passItems = {}
+	for _, pass in ipairs(MonetizationConfig.GamePasses) do
+		table.insert(passItems, {
+			Id = pass.Id, Name = pass.Name, Price = pass.Price,
+			Owned = player:GetAttribute("Pass_" .. pass.Id) == true,
+		})
+	end
+	for i = 1, #passItems, 3 do
+		local slice = {}
+		for j = i, math.min(i + 2, #passItems) do
+			table.insert(slice, passItems[j])
+		end
+		shopRow(7 + i, 58, slice, Color3.fromRGB(130, 50, 200), function(id)
+			Net:FireServer("ComprarPase", id)
+		end)
+	end
+	local passDescLines = {}
+	for _, pass in ipairs(MonetizationConfig.GamePasses) do
+		table.insert(passDescLines, pass.Name .. ": " .. pass.Desc)
+	end
+	UIKit.label({ Parent = shopScroll, Text = table.concat(passDescLines, "\n"), Size = UDim2.new(1, 0, 0, 90),
+		TextSize = 12, Color = C.Muted, Wrapped = true, LayoutOrder = 20 })
+
+	shopSection(21, "Objetos")
+	local miscItems = {}
+	for _, p in ipairs(MonetizationConfig.Products) do
+		if p.Grant.Type ~= "Crystals" then
+			table.insert(miscItems, p)
+		end
+	end
+	shopRow(22, 64, miscItems, Color3.fromRGB(0, 120, 160), function(id)
+		Net:FireServer("ComprarProducto", id)
+	end)
+	local miscDescLines = {}
+	for _, p in ipairs(miscItems) do
+		if p.Desc then
+			table.insert(miscDescLines, p.Name .. ": " .. p.Desc)
+		end
+	end
+	UIKit.label({ Parent = shopScroll, Text = table.concat(miscDescLines, "\n"), Size = UDim2.new(1, 0, 0, 70),
+		TextSize = 12, Color = C.Muted, Wrapped = true, LayoutOrder = 23 })
 end
 
 ---------------------------------------------------------------------
@@ -476,7 +555,7 @@ local function refreshHUD()
 	end
 	goldLabel.Text = fmt(State.Gold)
 	essenceLabel.Text = fmt(State.Essence)
-	gemLabel.Text = fmt(State.Gems)
+	crystalLabel.Text = fmt(State.Crystals)
 	energyLabel.Text = State.Energy .. "/" .. State.EnergyMax
 
 	for _, slot in ipairs(SLOTS) do
@@ -826,7 +905,11 @@ handlers.DungeonDeath = function(canRevive, cost)
 	UIKit.clear(deathContent)
 	UIKit.label({ Parent = deathContent, Text = "El Abismo te reclama... ¿Volvés a la pelea?", Size = UDim2.new(1, 0, 0, 40),
 		TextSize = 17, Wrapped = true, Color = C.Muted })
-	local revive = UIKit.button({ Parent = deathContent, Text = canRevive and ("REVIVIR  —  ♦ " .. cost) or "Gemas insuficientes",
+	local reviveText = "Cristales insuficientes"
+	if canRevive then
+		reviveText = cost > 0 and ("REVIVIR  —  ♦ " .. cost) or "REVIVIR GRATIS (ya comprado)"
+	end
+	local revive = UIKit.button({ Parent = deathContent, Text = reviveText,
 		Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 0, 56), Color = canRevive and C.Good or Color3.fromRGB(70, 60, 80),
 		TextColor = Color3.fromRGB(10, 30, 10), TextSize = 18 })
 	revive.MouseButton1Click:Connect(function()

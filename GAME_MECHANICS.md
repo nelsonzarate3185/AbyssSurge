@@ -66,8 +66,8 @@ escalados por el multiplicador del rango:
 > Las fórmulas concretas de daño y de ventana de esquiva **no están definidas**.
 > Es lo primero que hace falta prototipar: sin eso, los stats son decorativos.
 
-**Revivir** cuesta 50 gemas y no deja efecto persistente — lo consume la run en
-curso. Ver §8.
+**Revivir** cuesta 50 cristales (o es gratis si compraste el producto Revivir)
+y no deja efecto persistente — lo consume la run en curso. Ver §8.
 
 ---
 
@@ -220,58 +220,62 @@ Schema: `rank_tiers`, promoción automática dentro de `award_dungeon_run()`.
 |---|---|---|
 | **Oro** | Mazmorras | Evolución de poderes |
 | **Esencia** | Combate y mazmorras | Evolución de poderes |
-| **Gemas** | Compra con dinero real | Conveniencia y cosmética — §8 |
+| **Cristales** | Compra con Robux | Conveniencia — §8 |
 
 Costo de evolución: `desafío + esencia + oro`, definido por poder en el catálogo.
 
 **Nada se acredita en el cliente.** Toda suma de EXP, oro, esencia o rango pasa
-por `award_dungeon_run()` con `service_role`, en una sola transacción. Ver §11.
+por `DataService.AddRewards()` en el servidor, en una sola escritura de perfil.
+Ver `src/server/DungeonService.lua` (`EndRun`).
 
-Schema: `hunters.gold / essence / gems`, `gem_ledger`.
+Perfil persistido: `src/server/DataService.lua` (`Class, Exp, Gold, Essence,
+Crystals, Energy, ...`), un solo DataStore (`AbyssSurge_v1`).
 
 ---
 
-## 8 · Monetización **[PDF]**
+## 8 · Monetización
 
-### Paquetes de gemas
+IDs reales de la experiencia publicada (10782392153) en
+[`src/shared/MonetizationConfig.lua`](src/shared/MonetizationConfig.lua).
+Entrega e idempotencia (`ProcessReceipt`) en
+[`src/server/Monetization.lua`](src/server/Monetization.lua).
 
-| Paquete | Precio USD | Precio PYG |
-|---|---:|---:|
-| 100 gemas | $0.99 | ₲7.000 **[TUNE]** |
-| 500 gemas | $4.99 | ₲35.000 **[TUNE]** |
-| 1200 gemas | $9.99 | ₲70.000 **[TUNE]** |
+### Developer Products
 
-Los precios en USD son **[PDF]** y sirven para App Store / Google Play. Los de
-PYG son **placeholder**: MercadoPago Paraguay cobra en guaraníes y todavía no
-hay una decisión comercial sobre esos montos.
+| Producto | Precio | Entrega |
+|---|---:|---|
+| 100 / 450 / 1100 / 2400 / 5200 Cristales | 49–1799 R$ | Suma a `Crystals` |
+| Revivir | 25 R$ | 1 revivir gratis en la próxima muerte (`ReviveTokens`) |
+| Llave de Mazmorra | 35 R$ | Entregado y guardado — **sin uso en el juego todavía** (las mazmorras cuestan energía, no llaves) |
+| Boost XP 30 min | 49 R$ | x2 XP adicional por 30 min, se suma al pase Doble XP |
+| Cambio de Poder | 75 R$ | Entregado y guardado — **sin uso en el juego todavía** (no existe el sorteo de poder) |
 
-### En qué se gastan
+### Game Passes
 
-| Uso | Gemas | Tipo |
+| Pase | Precio | Beneficio |
+|---|---:|---|
+| Cazador Rango C | 99 R$ | Etiqueta de chat + 10 espacios de inventario — **sin efecto todavía**, no hay sistema de inventario |
+| Recolector Automático | 199 R$ | Cosmético: el botín ya se acredita solo al derrotar enemigos |
+| Doble XP | 249 R$ | x2 EXP permanente en mazmorras |
+| Cazador Rango S | 499 R$ | x1.5 oro y esencia en mazmorras |
+| Monarca de Sombras | 999 R$ | Mascota sombra + cosméticos — **sin efecto todavía**, no hay esos sistemas |
+
+### En qué se gastan los Cristales
+
+| Uso | Cristales | Tipo |
 |---|---:|---|
 | Recarga de energía | 10 | Conveniencia |
-| Revivir en batalla | 50 | Conveniencia |
-| Skin cosmética | 500 | Cosmética |
-| Battle Pass mensual | 1000 | Cosmética |
+| Revivir en batalla | 50 | Conveniencia (gratis si comprás el producto Revivir) |
 
 ### Sin pay2win, como constraint
 
 > «Cosmética pura. Jugadores F2P pueden ganar vs premium. No hay ventaja de
 > poder comprando.» **[PDF §8]**
 
-Ese compromiso está codificado en el schema, no en una convención:
-
-```sql
-constraint gem_sinks_no_power check (
-  is_cosmetic or id in ('energy_refill', 'revive')
-)
-```
-
-Agregar un sink que dé stats o daño **falla al insertarlo**. No depende de que
-alguien se acuerde de la regla en dos años.
-
-Schema: `gem_products`, `gem_sinks`, `purchases`, `gem_ledger`, `entitlements`.
-Integración: [Docs/API/](Docs/API/README.md).
+Hoy ese compromiso es una convención de código, no una restricción de la base
+de datos (no hay Postgres/RLS en Roblox): ningún Game Pass ni producto otorga
+stats, daño o ventaja en combate — solo XP/oro/esencia (progreso, no poder) y
+conveniencia (energía, revivir).
 
 ---
 

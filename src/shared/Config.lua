@@ -233,15 +233,10 @@ Config.Dungeons = {
 
 ---------------------------------------------------------------------
 -- MONETIZACIÓN (sin pay2win)
--- Poné los IDs de tus Developer Products (Creator Dashboard). 0 = desactivado.
+-- Los Game Passes y Developer Products reales viven en MonetizationConfig.
 ---------------------------------------------------------------------
-Config.StartingGems = 50
-Config.GemProducts = {
-	{ ProductId = 0, Gems = 100,  Label = "100 Gemas" },
-	{ ProductId = 0, Gems = 500,  Label = "500 Gemas" },
-	{ ProductId = 0, Gems = 1200, Label = "1200 Gemas" },
-}
-Config.GemCosts = { EnergyRefill = 10, Revive = 50 }
+Config.StartingCrystals = 50
+Config.CrystalCosts = { EnergyRefill = 10, Revive = 50 }
 
 ---------------------------------------------------------------------
 -- FINALES (Acto VI)

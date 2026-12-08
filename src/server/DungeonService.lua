@@ -16,6 +16,7 @@ local DungeonService = {}
 DungeonService.Net = nil
 DungeonService.Data = nil
 DungeonService.Combat = nil
+DungeonService.Monetization = nil
 
 local runs = {}     -- player -> run
 local enemyAI = {}  -- model -> ai data
@@ -229,6 +230,13 @@ function DungeonService.EndRun(player, success)
 		local exp = dungeon.Exp * mult + run.Exp
 		local gold = dungeon.Gold * mult + run.Gold
 		local essence = dungeon.Essence * mult
+		local Mon = DungeonService.Monetization
+		if Mon then
+			exp = exp * Mon.XpMultiplier(player)
+			local lootMult = Mon.LootMultiplier(player)
+			gold = gold * lootMult
+			essence = essence * lootMult
+		end
 		d.Cleared[run.DungeonId] = true
 		local rankUp, newRank = Data.AddRewards(player, exp, gold, essence)
 		result.Exp = math.floor(exp)
@@ -275,16 +283,25 @@ function DungeonService.OnPlayerDied(player)
 	if not run or not run.Active then return end
 	run.Dead = true
 	local d = DungeonService.Data.Get(player)
-	local canRevive = d and d.Gems >= Config.GemCosts.Revive
-	DungeonService.Net:FireClient(player, "DungeonDeath", canRevive, Config.GemCosts.Revive)
+	local Mon = DungeonService.Monetization
+	local freeRevive = Mon and Mon.HasReviveToken(player)
+	local canRevive = d and (freeRevive or d.Crystals >= Config.CrystalCosts.Revive)
+	DungeonService.Net:FireClient(player, "DungeonDeath", canRevive, freeRevive and 0 or Config.CrystalCosts.Revive)
 end
 
 function DungeonService.Revive(player)
 	local run = runs[player]
 	if not run or not run.Active or not run.Dead then return end
 	local d = DungeonService.Data.Get(player)
-	if not d or d.Gems < Config.GemCosts.Revive then return end
-	d.Gems = d.Gems - Config.GemCosts.Revive
+	if not d then return end
+	local Mon = DungeonService.Monetization
+	if Mon and Mon.ConsumeReviveToken(player) then
+		-- revivir gratis, ya comprado
+	elseif d.Crystals >= Config.CrystalCosts.Revive then
+		d.Crystals -= Config.CrystalCosts.Revive
+	else
+		return
+	end
 	run.PendingRevive = true
 	player:LoadCharacter()
 end

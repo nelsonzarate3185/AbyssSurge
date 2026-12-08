@@ -3,7 +3,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("AbyssShared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -14,6 +13,7 @@ local DataService = require(Server:WaitForChild("DataService"))
 local WorldBuilder = require(Server:WaitForChild("WorldBuilder"))
 local CombatService = require(Server:WaitForChild("CombatService"))
 local DungeonService = require(Server:WaitForChild("DungeonService"))
+local Monetization = require(Server:WaitForChild("Monetization"))
 
 -- Red: un solo RemoteEvent con acciones
 local Net = Shared:FindFirstChild("Net")
@@ -30,6 +30,10 @@ CombatService.GetEnemies = DungeonService.GetEnemies
 DungeonService.Net = Net
 DungeonService.Data = DataService
 DungeonService.Combat = CombatService
+DungeonService.Monetization = Monetization
+Monetization.Net = Net
+Monetization.Data = DataService
+Monetization.Init()
 
 Players.RespawnTime = 6
 -- Shift se usa para esquivar: desactivamos el Shift Lock
@@ -104,6 +108,7 @@ local function onPlayerAdded(player)
 
 	player:SetAttribute("InDungeon", false)
 	local d = DataService.Load(player)
+	task.spawn(Monetization.VerifyPasses, player)
 
 	player.CharacterAdded:Connect(function(char)
 		onCharacter(player, char)
@@ -224,25 +229,25 @@ handlers.BuyEnergy = function(player)
 		Net:FireClient(player, "Notify", "Tu energía ya está llena.", "info")
 		return
 	end
-	if d.Gems < Config.GemCosts.EnergyRefill then
-		Net:FireClient(player, "Notify", "No tenés gemas suficientes.", "bad")
+	if d.Crystals < Config.CrystalCosts.EnergyRefill then
+		Net:FireClient(player, "Notify", "No tenés cristales suficientes.", "bad")
 		return
 	end
-	d.Gems = d.Gems - Config.GemCosts.EnergyRefill
+	d.Crystals = d.Crystals - Config.CrystalCosts.EnergyRefill
 	d.Energy = Config.EnergyMax
 	d.EnergyTs = os.time()
 	Net:FireClient(player, "Notify", "Energía recargada.", "good")
 	DataService.Push(player)
 end
 
-handlers.BuyGems = function(player, index)
-	local product = type(index) == "number" and Config.GemProducts[index]
-	if not product then return end
-	if product.ProductId == 0 then
-		Net:FireClient(player, "Notify", "Configurá el ProductId en Config.GemProducts.", "bad")
-		return
-	end
-	MarketplaceService:PromptProductPurchase(player, product.ProductId)
+handlers.ComprarProducto = function(player, id)
+	if type(id) ~= "string" then return end
+	Monetization.PromptProductPurchase(player, id)
+end
+
+handlers.ComprarPase = function(player, id)
+	if type(id) ~= "string" then return end
+	Monetization.PromptGamePassPurchase(player, id)
 end
 
 handlers.ChooseEnding = function(player, endingId)
@@ -281,26 +286,5 @@ end)
 Players.PlayerRemoving:Connect(function(p)
 	lastCall[p] = nil
 end)
-
----------------------------------------------------------------------
--- Compras de gemas (Developer Products)
----------------------------------------------------------------------
-MarketplaceService.ProcessReceipt = function(receipt)
-	local player = Players:GetPlayerByUserId(receipt.PlayerId)
-	local d = player and DataService.Get(player)
-	if not d then
-		return Enum.ProductPurchaseDecision.NotProcessedYet
-	end
-	for _, p in ipairs(Config.GemProducts) do
-		if p.ProductId == receipt.ProductId then
-			d.Gems = d.Gems + p.Gems
-			DataService.Save(player)
-			DataService.Push(player)
-			Net:FireClient(player, "Notify", "+" .. p.Gems .. " gemas. ¡Gracias!", "good")
-			return Enum.ProductPurchaseDecision.PurchaseGranted
-		end
-	end
-	return Enum.ProductPurchaseDecision.NotProcessedYet
-end
 
 print("[AbyssSurge] Servidor listo — v" .. Config.Version)

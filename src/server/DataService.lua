@@ -34,13 +34,19 @@ local function defaultProfile()
 		Exp = 0,
 		Gold = 0,
 		Essence = 0,
-		Gems = Config.StartingGems,
+		Crystals = Config.StartingCrystals,
 		Energy = Config.EnergyMax,
 		EnergyTs = os.time(),
 		AbilityLevels = abilityLevels,
 		Cleared = {},
 		Ending = nil,
 		SeenIntro = false,
+		-- Monetización: entregas de Developer Products y su historial (dedupe de recibos)
+		ReviveTokens = 0,
+		DungeonKeys = 0,
+		PowerRerolls = 0,
+		XpBoostUntil = 0, -- os.time() hasta el que dura el boost de XP
+		Purchases = {},
 	}
 end
 
@@ -166,7 +172,10 @@ function DataService.Push(player)
 		NextExp = nextRank and nextRank.Exp or nil,
 		Gold = d.Gold,
 		Essence = d.Essence,
-		Gems = d.Gems,
+		Crystals = d.Crystals,
+		ReviveTokens = d.ReviveTokens,
+		DungeonKeys = d.DungeonKeys,
+		PowerRerolls = d.PowerRerolls,
 		Energy = d.Energy,
 		EnergyMax = Config.EnergyMax,
 		AbilityLevels = d.Class and d.AbilityLevels[d.Class] or nil,

@@ -57,7 +57,12 @@ En móvil: joystick + botones en pantalla; los ataques apuntan solos al enemigo 
 - **Jefes con ataque telegrafiado** (círculo rojo): se esquivan con Shift.
 - **Historia**: intro de Vex y Lyra, diálogos de Lyra y Kael según tu rango, susurros de Vex al subir de rango,
   Vor como jefe final y **elección de final** (Unión / Sacrificio / Nuevo Líder).
-- **Energía** que se regenera (1 cada 30 s, también offline), **gemas** sin pay-to-win (energía y revivir).
+- **Energía** que se regenera (1 cada 30 s, también offline), **cristales** sin pay-to-win (energía y revivir).
+- **Monetización real**: 5 Game Passes y 9 Developer Products de la experiencia publicada
+  (`src/shared/MonetizationConfig.lua`), con entrega e idempotencia del lado del servidor
+  (`src/server/Monetization.lua`). Doble XP y Cazador Rango S ya multiplican XP/botín en las
+  mazmorras; Recolector Automático, Cazador Rango C y Monarca de Sombras son cosméticos sin
+  sistema todavía (no hay inventario ni loadout de equipo que extender).
 - **Guardado** con DataStore (autoguardado cada 2 min y al salir).
 - **Cámara isométrica** estilo Clash of Clans (botón para cambiar a cámara libre).
 
@@ -81,11 +86,13 @@ AbyssSurge_rblx/
 ├── tools/build_rbxlx.py       ← regenera el .rbxlx desde src/ sin Rojo
 └── src/
     ├── shared/   → ReplicatedStorage.AbyssShared
-    │   ├── Config.lua         (balance: clases, poderes, enemigos, mazmorras, rangos, tienda)
-    │   └── Story.lua          (diálogos y narrativa)
+    │   ├── Config.lua             (balance: clases, poderes, enemigos, mazmorras, rangos, tienda)
+    │   ├── MonetizationConfig.lua (IDs de Game Passes y Developer Products reales)
+    │   └── Story.lua              (diálogos y narrativa)
     ├── server/   → ServerScriptService
     │   ├── Main.server.lua    (entrada, red, prompts, compras)
-    │   ├── DataService.lua    (DataStore, stats, energía)
+    │   ├── DataService.lua    (DataStore, stats, energía, cristales)
+    │   ├── Monetization.lua   (entrega de Game Passes/Developer Products, multiplicadores de XP/botín)
     │   ├── WorldBuilder.lua   (aldea, portales, arenas, iluminación)
     │   ├── CombatService.lua  (ataques y poderes validados en servidor)
     │   ├── DungeonService.lua (pisos, jefes, IA, recompensas, revivir)
@@ -108,9 +115,13 @@ Sin Rojo: editá `src/` y corré `python tools/build_rbxlx.py` para regenerar el
 
 ## Monetización
 
-En `src/shared/Config.lua → Config.GemProducts` poné los IDs de tus **Developer Products**
-(Creator Dashboard → tu experiencia → Monetization → Developer Products). Con `ProductId = 0` el botón avisa
-que falta configurarlo. El procesamiento de compras ya está en `Main.server.lua` (`ProcessReceipt`).
+Los IDs reales de Game Passes y Developer Products viven en
+[`src/shared/MonetizationConfig.lua`](src/shared/MonetizationConfig.lua) (Creator Dashboard → tu
+experiencia → Monetization). La entrega, el dedupe de recibos (`ProcessReceipt`) y los beneficios
+en jugabilidad están en [`src/server/Monetization.lua`](src/server/Monetization.lua), inicializado
+desde `Main.server.lua`. Para agregar un producto o pase nuevo: sumalo en `MonetizationConfig.lua`
+(con su `Grant`) y, si otorga un beneficio de gameplay, consultalo desde `DungeonService.lua` u
+otro servicio con `Monetization.HasPass(player, id)`.
 
 ## Requisitos
 
@@ -129,4 +140,5 @@ que falta configurarlo. El procesamiento de compras ya está en `Main.server.lua
 - Clanes (máx 50, roles, Ciudadela, Clan Wars cada 3 días) con `MemoryStoreService` + DataStore.
 - Grupos para entrar a mazmorras con amigos.
 - Modelos/animaciones propios (reemplazar `EnemyFactory` y agregar animaciones de ataque).
-- Skins cosméticas y Battle Pass con gemas.
+- Sistema de inventario/loadout para que los pases Cazador Rango C y Monarca de Sombras tengan efecto real.
+- Skins cosméticas y mascota sombra (Monarca de Sombras) con modelos propios.
