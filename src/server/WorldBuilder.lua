@@ -55,11 +55,13 @@ local function label(adornee, text, color, height, size)
 end
 
 function WorldBuilder.SetupLighting()
-	Lighting.ClockTime = 18.6
-	Lighting.Brightness = 1.6
-	Lighting.Ambient = Color3.fromRGB(60, 40, 90)
-	Lighting.OutdoorAmbient = Color3.fromRGB(80, 60, 120)
-	Lighting.FogColor = Color3.fromRGB(40, 20, 70)
+	Lighting.ClockTime = 12
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(150, 145, 170)
+	Lighting.OutdoorAmbient = Color3.fromRGB(190, 190, 210)
+	Lighting.FogColor = Color3.fromRGB(200, 200, 220)
+	Lighting.FogStart = 400
+	Lighting.FogEnd = 1400
 	Lighting.GlobalShadows = true
 	for _, c in ipairs(Lighting:GetChildren()) do
 		if c:IsA("Atmosphere") or c:IsA("BloomEffect") or c:IsA("ColorCorrectionEffect") or c:IsA("Sky") then
@@ -67,22 +69,22 @@ function WorldBuilder.SetupLighting()
 		end
 	end
 	local atm = Instance.new("Atmosphere")
-	atm.Density = 0.38
+	atm.Density = 0.12
 	atm.Offset = 0.1
-	atm.Color = Color3.fromRGB(150, 110, 200)
-	atm.Decay = Color3.fromRGB(70, 30, 110)
-	atm.Glare = 0.2
-	atm.Haze = 1.8
+	atm.Color = Color3.fromRGB(210, 200, 230)
+	atm.Decay = Color3.fromRGB(150, 140, 180)
+	atm.Glare = 0.15
+	atm.Haze = 0.4
 	atm.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.8
-	bloom.Size = 30
-	bloom.Threshold = 0.9
+	bloom.Intensity = 0.5
+	bloom.Size = 24
+	bloom.Threshold = 1.1
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Contrast = 0.12
-	cc.Saturation = 0.1
-	cc.TintColor = Color3.fromRGB(235, 225, 255)
+	cc.Contrast = 0.06
+	cc.Saturation = 0.08
+	cc.TintColor = Color3.fromRGB(245, 242, 250)
 	cc.Parent = Lighting
 end
 

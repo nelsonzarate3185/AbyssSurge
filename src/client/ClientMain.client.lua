@@ -217,7 +217,18 @@ end
 ---------------------------------------------------------------------
 -- Botones de combate (PC y móvil)
 ---------------------------------------------------------------------
-local combatFrame = UIKit.new("Frame", { Parent = screen, Size = UDim2.new(0, 380, 0, 240), Position = UDim2.new(1, -12, 1, isTouch and -120 or -12),
+-- Tamaños del clúster de combate: compactos en móvil para no tapar la pantalla,
+-- más grandes en PC donde el mouse necesita menos precisión de espacio.
+local attackSize, dodgeSize, abilitySize, clusterGap
+if isTouch then
+	attackSize, dodgeSize, abilitySize, clusterGap = 84, 54, 56, 6
+else
+	attackSize, dodgeSize, abilitySize, clusterGap = 104, 74, 80, 10
+end
+local clusterW = attackSize + clusterGap + abilitySize * 2
+local clusterH = math.max(attackSize + clusterGap + dodgeSize, abilitySize * 2 + clusterGap)
+
+local combatFrame = UIKit.new("Frame", { Parent = screen, Size = UDim2.new(0, clusterW, 0, clusterH), Position = UDim2.new(1, -12, 1, isTouch and -120 or -12),
 	AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Name = "Combat" })
 
 local function cooldownOverlay(btn)
@@ -229,23 +240,36 @@ local function cooldownOverlay(btn)
 	return ov, t
 end
 
-local attackBtn = UIKit.button({ Parent = combatFrame, Text = "ATACAR", Size = UDim2.new(0, 104, 0, 104), Position = UDim2.new(1, 0, 1, 0),
-	AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(120, 30, 200), TextSize = 18, Radius = 52 })
+-- Ataque: esquina inferior derecha del clúster.
+local attackBtn = UIKit.button({ Parent = combatFrame, Text = "ATACAR", Size = UDim2.new(0, attackSize, 0, attackSize), Position = UDim2.new(1, 0, 1, 0),
+	AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(120, 30, 200), TextSize = isTouch and 15 or 18, Radius = attackSize / 2 })
 local attackOv, attackCdText = cooldownOverlay(attackBtn)
-local dodgeBtn = UIKit.button({ Parent = combatFrame, Text = "ESQUIVAR\n[Shift]", Size = UDim2.new(0, 74, 0, 74), Position = UDim2.new(1, -116, 1, 0),
-	AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(0, 150, 170), TextSize = 12, Radius = 37 })
+
+-- Esquivar: justo arriba del ataque, centrado sobre él (en vez de al costado).
+local dodgeX = -(attackSize - dodgeSize) / 2
+local dodgeY = -(attackSize + clusterGap)
+local dodgeBtn = UIKit.button({ Parent = combatFrame, Text = isTouch and "ESQ." or "ESQUIVAR\n[Shift]", Size = UDim2.new(0, dodgeSize, 0, dodgeSize),
+	Position = UDim2.new(1, dodgeX, 1, dodgeY), AnchorPoint = Vector2.new(1, 1), Color = Color3.fromRGB(0, 150, 170),
+	TextSize = isTouch and 11 or 12, Radius = dodgeSize / 2 })
 local dodgeOv, dodgeCdText = cooldownOverlay(dodgeBtn)
 
+-- Habilidades Q/E/R/F: grilla 2x2 pegada a la izquierda del ataque, no una tira
+-- horizontal larga — agrupa todo en un bloque cuadrado en vez de una franja ancha.
 local abilityButtons = {}
 local SLOTS = { "Q", "E", "R", "F" }
+local abilityCol = { 0, 1, 0, 1 } -- 0 = pegado al ataque, 1 = una celda más a la izquierda
+local abilityRow = { 0, 0, 1, 1 } -- 0 = fila de abajo, 1 = fila de arriba
 for i, slot in ipairs(SLOTS) do
-	local btn = UIKit.button({ Parent = combatFrame, Text = "", Size = UDim2.new(0, 80, 0, 80),
-		Position = UDim2.new(1, -(i - 1) * 88, 1, -116), AnchorPoint = Vector2.new(1, 1), Color = C.Panel2 })
-	local key = UIKit.label({ Parent = btn, Text = slot, Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(0, 4, 0, 2), TextSize = 16,
+	local col, row = abilityCol[i], abilityRow[i]
+	local x = -(attackSize + clusterGap) - col * (abilitySize + clusterGap)
+	local y = -row * (abilitySize + clusterGap)
+	local btn = UIKit.button({ Parent = combatFrame, Text = "", Size = UDim2.new(0, abilitySize, 0, abilitySize),
+		Position = UDim2.new(1, x, 1, y), AnchorPoint = Vector2.new(1, 1), Color = C.Panel2 })
+	local key = UIKit.label({ Parent = btn, Text = slot, Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(0, 3, 0, 2), TextSize = 14,
 		Font = Enum.Font.GothamBlack, Color = C.Gold, Stroke = true, ZIndex = 2 })
-	local nameL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, -8, 0, 34), Position = UDim2.new(0, 4, 0.5, -10),
-		TextSize = 11, Wrapped = true, XAlign = Enum.TextXAlignment.Center, Stroke = true, ZIndex = 2 })
-	local tierL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -16), TextSize = 12,
+	local nameL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, -6, 0, abilitySize * 0.42), Position = UDim2.new(0, 3, 0.5, -abilitySize * 0.12),
+		TextSize = isTouch and 9 or 11, Wrapped = true, XAlign = Enum.TextXAlignment.Center, Stroke = true, ZIndex = 2 })
+	local tierL = UIKit.label({ Parent = btn, Text = "", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -16), TextSize = isTouch and 10 or 12,
 		XAlign = Enum.TextXAlignment.Center, Color = C.Gold, ZIndex = 2 })
 	local ov, cdt = cooldownOverlay(btn)
 	abilityButtons[slot] = { Button = btn, Key = key, Name = nameL, Tier = tierL, Overlay = ov, CDText = cdt }
