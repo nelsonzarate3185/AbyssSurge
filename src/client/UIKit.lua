@@ -84,7 +84,8 @@ end
 
 function UIKit.button(props)
 	local b = UIKit.new("TextButton", {
-		BackgroundColor3 = props.Color or UIKit.Colors.Accent, BorderSizePixel = 0, AutoButtonColor = true,
+		BackgroundColor3 = props.Color or UIKit.Colors.Accent, BackgroundTransparency = props.Transparency or 0,
+		BorderSizePixel = 0, AutoButtonColor = true,
 		Text = props.Text or "", TextColor3 = props.TextColor or Color3.new(1, 1, 1), Font = props.Font or Enum.Font.GothamBlack,
 		TextSize = props.TextSize or 16, TextScaled = props.Scaled or false, TextWrapped = true,
 		Size = props.Size, Position = props.Position or UDim2.new(), AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
