@@ -51,26 +51,24 @@ DungeonService.Init()
 ---------------------------------------------------------------------
 -- Interacciones del mundo (ProximityPrompts)
 ---------------------------------------------------------------------
-for dungeonId, prompt in pairs(WorldBuilder.Portals) do
-	prompt.Triggered:Connect(function(player)
-		Net:FireClient(player, "OpenDungeon", dungeonId)
-	end)
+local function openPortal(player, dungeonId)
+	Net:FireClient(player, "OpenDungeon", dungeonId)
 end
 
-WorldBuilder.AltarPrompt.Triggered:Connect(function(player)
+local function openAltar(player)
 	Net:FireClient(player, "OpenAltar")
-end)
+end
 
-WorldBuilder.ShopPrompt.Triggered:Connect(function(player)
+local function openShop(player)
 	Net:FireClient(player, "OpenShop")
-end)
+end
 
-WorldBuilder.LyraPrompt.Triggered:Connect(function(player)
+local function talkLyra(player)
 	local r = DataService.GetRankIndex(player)
 	Net:FireClient(player, "Dialogue", "Lyra", Story.Lyra[r] or Story.Lyra[1])
-end)
+end
 
-WorldBuilder.KaelPrompt.Triggered:Connect(function(player)
+local function talkKael(player)
 	local d = DataService.Get(player)
 	if not d then return end
 	local lines
@@ -80,7 +78,31 @@ WorldBuilder.KaelPrompt.Triggered:Connect(function(player)
 		lines = Story.Kael[math.min(Config.GetRankIndex(d.Exp), 6)]
 	end
 	Net:FireClient(player, "Dialogue", "Kael", lines)
-end)
+end
+
+for dungeonId, prompt in pairs(WorldBuilder.Portals) do
+	prompt.Triggered:Connect(function(player) openPortal(player, dungeonId) end)
+end
+WorldBuilder.AltarPrompt.Triggered:Connect(openAltar)
+WorldBuilder.ShopPrompt.Triggered:Connect(openShop)
+WorldBuilder.LyraPrompt.Triggered:Connect(talkLyra)
+WorldBuilder.KaelPrompt.Triggered:Connect(talkKael)
+
+-- Busca el ProximityPrompt real a partir del par (Kind, Id) que manda el cliente.
+local function findPrompt(kind, id)
+	if kind == "Portal" then
+		return WorldBuilder.Portals[id]
+	elseif kind == "Altar" then
+		return WorldBuilder.AltarPrompt
+	elseif kind == "Shop" then
+		return WorldBuilder.ShopPrompt
+	elseif kind == "Talk" and id == "Lyra" then
+		return WorldBuilder.LyraPrompt
+	elseif kind == "Talk" and id == "Kael" then
+		return WorldBuilder.KaelPrompt
+	end
+	return nil
+end
 
 ---------------------------------------------------------------------
 -- Jugadores
@@ -155,6 +177,32 @@ local handlers = {}
 
 handlers.RequestState = function(player)
 	DataService.Push(player)
+end
+
+-- Respaldo para cuando el botón táctil nativo del ProximityPrompt no aparece
+-- (algunos dispositivos/clientes móviles no lo muestran). El cliente arma su
+-- propio botón "Interactuar" cuando detecta cercanía; igual revalidamos acá
+-- la distancia real para no confiar ciegamente en lo que manda el cliente.
+handlers.Interact = function(player, kind, id)
+	if type(kind) ~= "string" then return end
+	local prompt = findPrompt(kind, id)
+	if not prompt then return end
+	local part = prompt.Parent
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or not part or not part:IsA("BasePart") then return end
+	if (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
+	if kind == "Portal" then
+		openPortal(player, id)
+	elseif kind == "Altar" then
+		openAltar(player)
+	elseif kind == "Shop" then
+		openShop(player)
+	elseif kind == "Talk" and id == "Lyra" then
+		talkLyra(player)
+	elseif kind == "Talk" and id == "Kael" then
+		talkKael(player)
+	end
 end
 
 handlers.ChooseClass = function(player, classId)

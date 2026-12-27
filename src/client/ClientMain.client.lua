@@ -793,6 +793,65 @@ camBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
+---------------------------------------------------------------------
+-- Interactuar (respaldo táctil): en algunos clientes móviles el botón
+-- nativo del ProximityPrompt no llega a mostrarse. Este botón propio
+-- aparece solo cuando estás cerca de un portal/NPC/altar/tienda.
+---------------------------------------------------------------------
+if isTouch then
+	local interactables = {}
+	task.spawn(function()
+		local aldea = workspace:WaitForChild("Aldea", 10)
+		if not aldea then return end
+		for _, d in ipairs(aldea:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and d:GetAttribute("Kind") then
+				table.insert(interactables, {
+					Prompt = d, Part = d.Parent,
+					Kind = d:GetAttribute("Kind"), Id = d:GetAttribute("Id"),
+				})
+			end
+		end
+	end)
+
+	local interactBtn = UIKit.button({ Parent = screen, Text = "INTERACTUAR", Size = UDim2.new(0, 170, 0, 50),
+		Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 1), Color = C.Accent2, TextSize = 16 })
+	interactBtn.Visible = false
+	local currentTarget = nil
+
+	interactBtn.MouseButton1Click:Connect(function()
+		if not currentTarget then return end
+		Net:FireServer("Interact", currentTarget.Kind, currentTarget.Id)
+	end)
+
+	local function uiBlocking()
+		return dialogueBox.Visible or classModal.Visible or dungeonModal.Visible or altarModal.Visible
+			or shopModal.Visible or deathModal.Visible or resultModal.Visible or endingModal.Visible or helpModal.Visible
+	end
+
+	RunService.Heartbeat:Connect(function()
+		local root = getRoot()
+		if not root or uiBlocking() then
+			interactBtn.Visible = false
+			currentTarget = nil
+			return
+		end
+		local best, bestD = nil, nil
+		for _, e in ipairs(interactables) do
+			if e.Part and e.Part.Parent then
+				local dist = (root.Position - e.Part.Position).Magnitude
+				if dist <= e.Prompt.MaxActivationDistance and (not bestD or dist < bestD) then
+					best, bestD = e, dist
+				end
+			end
+		end
+		currentTarget = best
+		interactBtn.Visible = best ~= nil
+		if best then
+			interactBtn.Text = (best.Prompt.ActionText ~= "" and best.Prompt.ActionText or "Interactuar"):upper()
+		end
+	end)
+end
+
 -- Cooldowns en pantalla
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()

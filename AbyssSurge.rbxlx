@@ -1650,26 +1650,24 @@ DungeonService.Init()
 ---------------------------------------------------------------------
 -- Interacciones del mundo (ProximityPrompts)
 ---------------------------------------------------------------------
-for dungeonId, prompt in pairs(WorldBuilder.Portals) do
-	prompt.Triggered:Connect(function(player)
-		Net:FireClient(player, "OpenDungeon", dungeonId)
-	end)
+local function openPortal(player, dungeonId)
+	Net:FireClient(player, "OpenDungeon", dungeonId)
 end
 
-WorldBuilder.AltarPrompt.Triggered:Connect(function(player)
+local function openAltar(player)
 	Net:FireClient(player, "OpenAltar")
-end)
+end
 
-WorldBuilder.ShopPrompt.Triggered:Connect(function(player)
+local function openShop(player)
 	Net:FireClient(player, "OpenShop")
-end)
+end
 
-WorldBuilder.LyraPrompt.Triggered:Connect(function(player)
+local function talkLyra(player)
 	local r = DataService.GetRankIndex(player)
 	Net:FireClient(player, "Dialogue", "Lyra", Story.Lyra[r] or Story.Lyra[1])
-end)
+end
 
-WorldBuilder.KaelPrompt.Triggered:Connect(function(player)
+local function talkKael(player)
 	local d = DataService.Get(player)
 	if not d then return end
 	local lines
@@ -1679,7 +1677,31 @@ WorldBuilder.KaelPrompt.Triggered:Connect(function(player)
 		lines = Story.Kael[math.min(Config.GetRankIndex(d.Exp), 6)]
 	end
 	Net:FireClient(player, "Dialogue", "Kael", lines)
-end)
+end
+
+for dungeonId, prompt in pairs(WorldBuilder.Portals) do
+	prompt.Triggered:Connect(function(player) openPortal(player, dungeonId) end)
+end
+WorldBuilder.AltarPrompt.Triggered:Connect(openAltar)
+WorldBuilder.ShopPrompt.Triggered:Connect(openShop)
+WorldBuilder.LyraPrompt.Triggered:Connect(talkLyra)
+WorldBuilder.KaelPrompt.Triggered:Connect(talkKael)
+
+-- Busca el ProximityPrompt real a partir del par (Kind, Id) que manda el cliente.
+local function findPrompt(kind, id)
+	if kind == "Portal" then
+		return WorldBuilder.Portals[id]
+	elseif kind == "Altar" then
+		return WorldBuilder.AltarPrompt
+	elseif kind == "Shop" then
+		return WorldBuilder.ShopPrompt
+	elseif kind == "Talk" and id == "Lyra" then
+		return WorldBuilder.LyraPrompt
+	elseif kind == "Talk" and id == "Kael" then
+		return WorldBuilder.KaelPrompt
+	end
+	return nil
+end
 
 ---------------------------------------------------------------------
 -- Jugadores
@@ -1754,6 +1776,32 @@ local handlers = {}
 
 handlers.RequestState = function(player)
 	DataService.Push(player)
+end
+
+-- Respaldo para cuando el botón táctil nativo del ProximityPrompt no aparece
+-- (algunos dispositivos/clientes móviles no lo muestran). El cliente arma su
+-- propio botón "Interactuar" cuando detecta cercanía; igual revalidamos acá
+-- la distancia real para no confiar ciegamente en lo que manda el cliente.
+handlers.Interact = function(player, kind, id)
+	if type(kind) ~= "string" then return end
+	local prompt = findPrompt(kind, id)
+	if not prompt then return end
+	local part = prompt.Parent
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or not part or not part:IsA("BasePart") then return end
+	if (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
+	if kind == "Portal" then
+		openPortal(player, id)
+	elseif kind == "Altar" then
+		openAltar(player)
+	elseif kind == "Shop" then
+		openShop(player)
+	elseif kind == "Talk" and id == "Lyra" then
+		talkLyra(player)
+	elseif kind == "Talk" and id == "Kael" then
+		talkKael(player)
+	end
 end
 
 handlers.ChooseClass = function(player, classId)
@@ -2252,6 +2300,8 @@ local function buildPortal(parent, dungeonId, cf)
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", "Portal")
+	prompt:SetAttribute("Id", dungeonId)
 	prompt.Parent = veil
 	WorldBuilder.Portals[dungeonId] = prompt
 	return prompt
@@ -2301,6 +2351,8 @@ function WorldBuilder.BuildNPC(parent, name, cf, color, title)
 	prompt.ObjectText = name
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", "Talk")
+	prompt:SetAttribute("Id", name)
 	prompt.Parent = aura
 	return model, prompt
 end
@@ -2424,6 +2476,7 @@ function WorldBuilder.BuildHub()
 	altarPrompt.ObjectText = "Altar"
 	altarPrompt.MaxActivationDistance = 14
 	altarPrompt.RequiresLineOfSight = false
+	altarPrompt:SetAttribute("Kind", "Altar")
 	altarPrompt.Parent = orb
 	WorldBuilder.AltarPrompt = altarPrompt
 
@@ -2444,6 +2497,7 @@ function WorldBuilder.BuildHub()
 	shopPrompt.ObjectText = "Tienda"
 	shopPrompt.MaxActivationDistance = 12
 	shopPrompt.RequiresLineOfSight = false
+	shopPrompt:SetAttribute("Kind", "Shop")
 	shopPrompt.Parent = gem
 	WorldBuilder.ShopPrompt = shopPrompt
 
@@ -3306,6 +3360,65 @@ camBtn.MouseButton1Click:Connect(function()
 		if hum then camera.CameraSubject = hum end
 	end
 end)
+
+---------------------------------------------------------------------
+-- Interactuar (respaldo táctil): en algunos clientes móviles el botón
+-- nativo del ProximityPrompt no llega a mostrarse. Este botón propio
+-- aparece solo cuando estás cerca de un portal/NPC/altar/tienda.
+---------------------------------------------------------------------
+if isTouch then
+	local interactables = {}
+	task.spawn(function()
+		local aldea = workspace:WaitForChild("Aldea", 10)
+		if not aldea then return end
+		for _, d in ipairs(aldea:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and d:GetAttribute("Kind") then
+				table.insert(interactables, {
+					Prompt = d, Part = d.Parent,
+					Kind = d:GetAttribute("Kind"), Id = d:GetAttribute("Id"),
+				})
+			end
+		end
+	end)
+
+	local interactBtn = UIKit.button({ Parent = screen, Text = "INTERACTUAR", Size = UDim2.new(0, 170, 0, 50),
+		Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 1), Color = C.Accent2, TextSize = 16 })
+	interactBtn.Visible = false
+	local currentTarget = nil
+
+	interactBtn.MouseButton1Click:Connect(function()
+		if not currentTarget then return end
+		Net:FireServer("Interact", currentTarget.Kind, currentTarget.Id)
+	end)
+
+	local function uiBlocking()
+		return dialogueBox.Visible or classModal.Visible or dungeonModal.Visible or altarModal.Visible
+			or shopModal.Visible or deathModal.Visible or resultModal.Visible or endingModal.Visible or helpModal.Visible
+	end
+
+	RunService.Heartbeat:Connect(function()
+		local root = getRoot()
+		if not root or uiBlocking() then
+			interactBtn.Visible = false
+			currentTarget = nil
+			return
+		end
+		local best, bestD = nil, nil
+		for _, e in ipairs(interactables) do
+			if e.Part and e.Part.Parent then
+				local dist = (root.Position - e.Part.Position).Magnitude
+				if dist <= e.Prompt.MaxActivationDistance and (not bestD or dist < bestD) then
+					best, bestD = e, dist
+				end
+			end
+		end
+		currentTarget = best
+		interactBtn.Visible = best ~= nil
+		if best then
+			interactBtn.Text = (best.Prompt.ActionText ~= "" and best.Prompt.ActionText or "Interactuar"):upper()
+		end
+	end)
+end
 
 -- Cooldowns en pantalla
 RunService.RenderStepped:Connect(function()

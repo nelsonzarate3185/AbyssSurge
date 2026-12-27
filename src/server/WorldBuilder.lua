@@ -161,6 +161,8 @@ local function buildPortal(parent, dungeonId, cf)
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", "Portal")
+	prompt:SetAttribute("Id", dungeonId)
 	prompt.Parent = veil
 	WorldBuilder.Portals[dungeonId] = prompt
 	return prompt
@@ -210,6 +212,8 @@ function WorldBuilder.BuildNPC(parent, name, cf, color, title)
 	prompt.ObjectText = name
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", "Talk")
+	prompt:SetAttribute("Id", name)
 	prompt.Parent = aura
 	return model, prompt
 end
@@ -333,6 +337,7 @@ function WorldBuilder.BuildHub()
 	altarPrompt.ObjectText = "Altar"
 	altarPrompt.MaxActivationDistance = 14
 	altarPrompt.RequiresLineOfSight = false
+	altarPrompt:SetAttribute("Kind", "Altar")
 	altarPrompt.Parent = orb
 	WorldBuilder.AltarPrompt = altarPrompt
 
@@ -353,6 +358,7 @@ function WorldBuilder.BuildHub()
 	shopPrompt.ObjectText = "Tienda"
 	shopPrompt.MaxActivationDistance = 12
 	shopPrompt.RequiresLineOfSight = false
+	shopPrompt:SetAttribute("Kind", "Shop")
 	shopPrompt.Parent = gem
 	WorldBuilder.ShopPrompt = shopPrompt
 
